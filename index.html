@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Receipts · the README says it, the code has to prove it</title>
+  <meta name="description" content="Paste a GitHub repo. An AI auditor checks every README claim against the actual code and prints verified file:line receipts." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧾</text></svg>" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">🧾 <b>Receipts</b></div>
+    <div class="tag">The more you LARP, the less you LARP.</div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>The README says it.<br /><span>The code has to prove it.</span></h1>
+      <p class="lede">Paste a public GitHub repo. An AI auditor reads every claim in the README (or a write-up you paste), goes into the code with <code>grep</code> and <code>read</code>, and comes back with a verdict and file:line receipts. Every citation is checked against the real source, so a receipt the AI made up gets thrown out.</p>
+
+      <form id="form" class="ask">
+        <input id="repo" placeholder="owner/repo or https://github.com/owner/repo" autocomplete="off" spellcheck="false" required />
+        <button id="go" type="submit">Audit</button>
+      </form>
+      <div class="examples">Try: <button data-ex="shineyrbl-byte/preflight">shineyrbl-byte/preflight</button><button data-ex="shineyrbl-byte/hearsay">shineyrbl-byte/hearsay</button><button data-ex="karpathy/nanoGPT">karpathy/nanoGPT</button></div>
+
+      <details class="opts" id="opts">
+        <summary>Check a hackathon write-up instead of the README · settings</summary>
+        <label>Write-up to check (optional). Paste a Devpost description, a pitch or résumé bullets. Leave empty to use the README.
+          <textarea id="pasted" rows="5" placeholder="e.g. We built a real-time RAG pipeline with pgvector and fine-tuned Llama…"></textarea>
+        </label>
+        <div class="row">
+          <label>Claims <select id="max"><option>5</option><option selected>8</option><option>12</option></select></label>
+          <label>Auditor steps per claim <select id="steps"><option>3</option><option selected>5</option><option>7</option></select></label>
+        </div>
+        <label>Your Groq key (optional; only needed if the server's free quota runs out). <input id="gk" type="password" placeholder="gsk_…" autocomplete="off" /></label>
+        <label>GitHub token (optional; lifts the 60 requests/hour limit). <input id="gt" type="password" placeholder="github_pat_…" autocomplete="off" /></label>
+        <small>Keys stay in this browser (localStorage) and are sent only to this site's /api/llm and to GitHub.</small>
+      </details>
+    </section>
+
+    <div id="status" class="status" hidden></div>
+    <div id="err" class="err" hidden></div>
+
+    <section id="out" hidden>
+      <article class="receipt" id="receipt">
+        <div class="r-head">
+          <div class="r-store">RECEIPTS AUDIT CO.</div>
+          <div class="r-sub">code-backed claims only · no refunds for LARP</div>
+          <div class="r-repo" id="r-repo"></div>
+          <div class="r-meta" id="r-meta"></div>
+        </div>
+        <div class="dash"></div>
+        <ol id="items" class="items"></ol>
+        <div class="dash"></div>
+        <div class="r-total">
+          <div class="meter"><div id="meter-fill"></div></div>
+          <div class="total-line"><span>LARP</span><b id="score">…</b></div>
+          <div class="total-label" id="label"></div>
+          <div class="tally" id="tally"></div>
+        </div>
+        <div class="dash"></div>
+        <div class="r-foot" id="r-foot"></div>
+        <div class="barcode" aria-hidden="true"></div>
+      </article>
+      <div class="share"><button id="copy">Copy link to this audit</button><button id="md">Copy as Markdown</button></div>
+    </section>
+
+    <section class="how">
+      <h2>How it works</h2>
+      <ol>
+        <li><b>Index.</b> Two GitHub API calls get the file tree; up to 90 of the most telling source and config files are pulled into memory.</li>
+        <li><b>Extract.</b> An open-weight LLM (gpt-oss-120b on Groq) lists the checkable claims, each with a verbatim quote, a weight and grep hints. Quotes are checked against the text.</li>
+        <li><b>Investigate.</b> One auditor agent per claim runs a tool loop: <code>grep</code> over the index, <code>read</code> any file in the repo, then a verdict. A dependency in package.json is not proof; <code>setTimeout</code> pretending to be AI is a contradiction.</li>
+        <li><b>Verify.</b> Code, not the model, checks every cited path, line and snippet. A citation that isn't really there is struck through, and a "proven" with no surviving receipt is downgraded to unproven.</li>
+      </ol>
+    </section>
+  </main>
+  <footer>Built from a blank repo at LARPATHON 2026 · <a href="https://github.com/shineyrbl-byte/receipts">source</a></footer>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
