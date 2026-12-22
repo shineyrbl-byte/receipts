@@ -111,6 +111,7 @@ function ask() {
   answered = false;
   hud();
   $('reveal').hidden = true;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
   $('q-kind').textContent = q.kind === 'ai' ? `AI professor · ${q.path}` : q.kind === 'where' ? 'Warm-up · where is it?' : 'Warm-up · finish the line';
   $('q-text').textContent = q.q;
   $('q-code').hidden = !q.code;
@@ -152,7 +153,8 @@ function answer(i: number) {
   const a = $<HTMLAnchorElement>('rv-link'); a.href = blobUrl(repo, q.path, q.line); a.textContent = `${q.path}:${q.line} on GitHub ↗`;
   $('reveal').hidden = false;
   $('next').textContent = patience <= 0 ? 'Viva over →' : qi + 1 >= questions.length ? 'Get my grade →' : 'Next question →';
-  $('next').focus();
+  $('next').focus({ preventScroll: true });
+  requestAnimationFrame(() => $('reveal').scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
 }
 
 function next() {
