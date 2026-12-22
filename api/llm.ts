@@ -134,7 +134,7 @@ export default async function handler(req: Request): Promise<Response> {
         }),
         signal: AbortSignal.timeout(25_000),
       });
-      if (!r.ok) { lastErr = `${model}: ${r.status} ${(await r.text()).slice(0, 200)}`; if (r.status === 401) break; continue; }
+      if (!r.ok) { lastErr = `${model}: ${r.status} ${(await r.text()).slice(0, 200)}`; if (r.status === 401) return json({ error: 'no_key', message: 'The Groq key was rejected. Paste your own free key from console.groq.com.' }, 401); continue; }
       const d = (await r.json()) as { choices?: { message?: { content?: string } }[]; usage?: { total_tokens?: number } };
       const out = parseJson(d.choices?.[0]?.message?.content ?? '');
       return json({ ok: true, model, ms: Date.now() - t0, tokens: d.usage?.total_tokens ?? null, out });
