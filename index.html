@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Receipts · the viva game: can you defend your own code?</title>
+  <meta name="description" content="An AI professor reads your GitHub repo and grills you on your own code. Every answer is checked against the real lines. Bluffing costs more than 'I don't know'." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧾</text></svg>" />
+  <link rel="stylesheet" href="/src/game.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">🧾 <b>Receipts</b> <span>the viva game</span></div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <main>
+    <!-- start -->
+    <section class="screen" id="s-start">
+      <div class="intro">
+        <div class="big-face">🧑‍🏫</div>
+        <h1>"So. <em>You</em> built this?"</h1>
+        <p class="lede">I ship fast with AI. Then a viva or an interview asks me about my own code, and I freeze. That's my real problem: I LARP as the author.</p>
+        <p class="lede">In this game an AI professor reads a real GitHub repo and grills you on it. Every answer is checked against the actual lines. <b>Bluffing costs a strike. "I don't know" doesn't.</b> Three bluffs and you're out. The more you LARP, the less you pass.</p>
+      </div>
+
+      <div class="modes">
+        <button class="mode daily" id="daily"><small>Daily viva #<span id="day-no"></span></small><b id="daily-repo"></b><span>Same repo for everyone today</span></button>
+        <form class="mode own" id="form">
+          <small>Defend your own repo</small>
+          <input id="repo" placeholder="your-name/your-repo" autocomplete="off" spellcheck="false" required />
+          <button type="submit">Start my viva →</button>
+        </form>
+      </div>
+      <div class="examples">Or try: <button data-ex="shineyrbl-byte/receipts">this game's own repo</button><button data-ex="karpathy/minGPT">karpathy/minGPT</button><button data-ex="shineyrbl-byte/hearsay">shineyrbl-byte/hearsay</button><button data-ex="pmndrs/zustand">pmndrs/zustand</button></div>
+      <div class="err" id="err" hidden></div>
+
+      <div class="rules">
+        <div><b>🟩 Right</b> +100, plus up to +50 for speed</div>
+        <div><b>⬜ "I don't know"</b> 0, no strike</div>
+        <div><b>🟥 Bluff</b> −50 and one ☕ of patience</div>
+      </div>
+      <details class="opts"><summary>Settings</summary>
+        <label>Your free Groq key (optional; only if the server's AI quota runs out) <input id="gk" type="password" placeholder="gsk_…" autocomplete="off" /></label>
+        <small>Stored only in this browser.</small>
+      </details>
+    </section>
+
+    <!-- loading -->
+    <section class="screen" id="s-load" hidden>
+      <div class="load-face">🧑‍🏫📖</div>
+      <h2>Reading <span id="load-title"></span></h2>
+      <ol class="log" id="log"></ol>
+    </section>
+
+    <!-- play -->
+    <section class="screen" id="s-play" hidden>
+      <div class="hud"><span class="hearts" id="hearts"></span><span>Q <b id="qno"></b></span><span>Score <b id="score">0</b></span></div>
+      <div class="timer"><div id="timebar"></div></div>
+      <div class="prof"><div class="face" id="face">🧑‍🏫</div><div class="bubble" id="says"></div></div>
+      <div class="card">
+        <div class="q-kind" id="q-kind"></div>
+        <h2 class="q-text" id="q-text"></h2>
+        <pre class="q-code" id="q-code"></pre>
+        <div class="opts-grid" id="opts"></div>
+      </div>
+      <div class="reveal" id="reveal" hidden>
+        <div class="rv-head" id="rv-head"></div>
+        <div class="rv-code" id="rv-code"></div>
+        <div class="rv-foot"><a id="rv-link" target="_blank" rel="noopener"></a><button id="next">Next →</button></div>
+      </div>
+      <p class="keys">Keys: 1–4 answer · 0 "I don't know" · Enter next</p>
+    </section>
+
+    <!-- end -->
+    <section class="screen" id="s-end" hidden>
+      <article class="slip">
+        <div class="slip-h">VIVA RESULT SLIP</div>
+        <div class="slip-repo" id="g-repo"></div>
+        <div class="slip-grade" id="g-letter"></div>
+        <div class="slip-note" id="g-note"></div>
+        <div class="slip-row"><span>Score</span><b id="g-score"></b></div>
+        <div class="slip-row"><span>LARP (bluffs)</span><b id="g-larp"></b></div>
+        <div class="slip-grid" id="g-grid"></div>
+        <div class="slip-ai" id="g-ai"></div>
+        <div class="barcode" aria-hidden="true"></div>
+      </article>
+      <div class="end-actions"><button id="share">Copy result</button><button id="again">New questions, same repo</button><button id="home">Another repo</button></div>
+      <p class="aside">Want to check a README's claims instead? <a href="/audit.html">Run the full Receipts audit →</a></p>
+    </section>
+  </main>
+  <footer>Built from a blank repo at LARPATHON 2026 · open-weight models on Groq · <a href="https://github.com/shineyrbl-byte/receipts">source</a></footer>
+  <script type="module" src="/src/game.ts"></script>
+</body>
+</html>

@@ -23,7 +23,7 @@ const BYTE_BUDGET = 1_800_000;
 let calls = 0, tokens = 0;
 const modelsUsed = new Set<string>();
 
-async function llm(body: unknown, groqKey?: string): Promise<any> {
+export async function llm(body: unknown, groqKey?: string): Promise<any> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const r = await fetch('/api/llm', { method: 'POST', headers: { 'content-type': 'application/json', ...(groqKey ? { 'x-groq-key': groqKey } : {}) }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
@@ -34,7 +34,7 @@ async function llm(body: unknown, groqKey?: string): Promise<any> {
   }
 }
 
-async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>) {
+export async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>) {
   const q = [...items];
   await Promise.all(Array.from({ length: Math.min(n, q.length) }, async () => { while (q.length) await fn(q.shift()!); }));
 }
