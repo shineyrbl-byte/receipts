@@ -1,0 +1,5 @@
+raw/
+seg/
+cap/
+*.aiff
+*.mp4

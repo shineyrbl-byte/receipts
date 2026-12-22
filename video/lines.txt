@@ -1,0 +1,8 @@
+I ship fast with A.I. Then a viva asks me to explain my own code, and I freeze. I LARP as the author. So I turned that problem into a game.
+Paste any public GitHub repo. An A.I. professor, gpt-oss on Groq, reads real excerpts and writes viva questions. A second, blind A.I. re-answers each one, and code checks the cited line really exists. Anything that fails gets thrown out.
+Warm-up first: which file did you write this line in? Every answer prints a receipt: the real lines, straight from GitHub.
+Now the professor. A right answer scores, faster is more.
+Bluff, and you lose a coffee of patience. Three bluffs and you're out.
+But "I don't know" costs nothing. Owning what you don't know beats LARPing. That's the lesson.
+You get a grade, a LARP score and a shareable grid. There's a daily viva with a streak, or defend your own repo before the real thing.
+Receipts. The more you LARP, the less you pass.
