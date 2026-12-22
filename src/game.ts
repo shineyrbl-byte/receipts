@@ -119,6 +119,7 @@ function ask() {
     + `<button class="opt idk" data-i="-1"><kbd>0</kbd><span>I don't know (no strike)</span></button>`;
   $('opts').querySelectorAll<HTMLButtonElement>('.opt').forEach((b) => (b.onclick = () => answer(Number(b.dataset.i))));
   say(qi === 0 ? 'calm' : 'hmm', qi === 0 ? 'So. You built this? Let\'s see.' : q.kind === 'ai' ? 'Explain this part of your code.' : 'Quick one.');
+  if (location.hash === '#demo') document.body.dataset.answer = String(q.answer); // lets the demo-video recorder play a scripted run
   limit = q.kind === 'ai' ? 30 : 20; left = limit;
   clearInterval(timer);
   const bar = $('timebar');
