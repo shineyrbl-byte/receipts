@@ -37,14 +37,45 @@ Rules:
 - Read before you cite when you can. Be efficient: you have at most STEPS actions in total, and the last one must be a verdict.
 - Do not repeat a grep you already ran.`;
 
+export const QUIZ_SYSTEM = `You are a university professor running a viva. The student claims they wrote this code. Write N multiple-choice questions that only the real author (or someone who truly read the code) could answer.
+Good questions ask: what this function returns or does in a specific case, why a line is there, what happens if an input is empty/invalid, which value or branch is used, what a constant controls, what would break if a line were removed.
+Bad questions: syntax trivia, guessable from names alone, anything that needs code outside the excerpt, opinions.
+Rules:
+- Answerable ONLY from the excerpt. Exactly one correct option. 4 options, each at most 14 words, similar length, plausible.
+- line + snippet: the line number and the EXACT text of the one line that proves the answer (copied from the excerpt, without the number prefix). It is machine-checked.
+- explain: one sentence, as the professor revealing the answer.
+Return ONLY JSON: {"questions":[{"q":"...","options":["...","...","...","..."],"answer":0,"line":12,"snippet":"...","explain":"..."}]}`;
+
+export const CHECK_SYSTEM = `You are a strict teaching assistant checking viva questions before they are used.
+For each question, read the code excerpt and pick the index (0-3) of the single correct option.
+Answer -1 if the excerpt does not settle it, if two options could be right, or if none is right.
+Return ONLY JSON: {"answers":[0,-1,2]} in question order.`;
+
 type Claim = { claim: string; quote: string; hints?: string[] };
 type ClaimsReq = { task: 'claims'; repo: string; source: 'readme' | 'pasted'; text: string; max?: number };
 type StepReq = { task: 'step'; repo: string; claim: Claim; files: string; seed: string; history: { action: string; result: string }[]; stepsLeft: number; steps: number };
-type Req = ClaimsReq | StepReq;
+type QuizReq = { task: 'quiz'; repo: string; path: string; excerpt: string; n?: number };
+type CheckReq = { task: 'check'; repo: string; path: string; excerpt: string; questions: { q: string; options: string[] }[] };
+type Req = ClaimsReq | StepReq | QuizReq | CheckReq;
 
 const cut = (s: unknown, n: number) => String(s ?? '').slice(0, n);
 
 export function buildMessages(r: Req): { role: string; content: string }[] {
+  if (r.task === 'quiz') {
+    const n = Math.max(1, Math.min(3, Number(r.n) || 2));
+    return [
+      { role: 'system', content: QUIZ_SYSTEM.replace('Write N', `Write ${n}`) },
+      { role: 'user', content: `REPO: ${cut(r.repo, 200)}\nFILE: ${cut(r.path, 300)}\n\nEXCERPT (line| code)\n${cut(r.excerpt, 9_000)}` },
+    ];
+  }
+  if (r.task === 'check') {
+    const qs = (Array.isArray(r.questions) ? r.questions : []).slice(0, 4)
+      .map((q, i) => `Q${i + 1}. ${cut(q?.q, 400)}\n${(Array.isArray(q?.options) ? q.options : []).slice(0, 4).map((o, j) => `  ${j}) ${cut(o, 200)}`).join('\n')}`).join('\n\n');
+    return [
+      { role: 'system', content: CHECK_SYSTEM },
+      { role: 'user', content: `FILE: ${cut(r.path, 300)}\n\nEXCERPT (line| code)\n${cut(r.excerpt, 9_000)}\n\nQUESTIONS\n${qs}` },
+    ];
+  }
   if (r.task === 'claims') {
     const max = Math.max(3, Math.min(12, Number(r.max) || 8));
     return [
@@ -86,7 +117,7 @@ export default async function handler(req: Request): Promise<Response> {
   if (raw.length > MAX_INPUT) return json({ error: 'too_large' }, 413);
   let body: Req;
   try { body = JSON.parse(raw); } catch { return json({ error: 'bad_json' }, 400); }
-  if (body.task !== 'claims' && body.task !== 'step') return json({ error: 'bad_task' }, 400);
+  if (!['claims', 'step', 'quiz', 'check'].includes((body as { task: string }).task)) return json({ error: 'bad_task' }, 400);
 
   const messages = buildMessages(body);
   let lastErr = '';
@@ -96,7 +127,11 @@ export default async function handler(req: Request): Promise<Response> {
       const r = await fetch(`${BASE}/chat/completions`, {
         method: 'POST',
         headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: body.task === 'claims' ? 2_500 : 900, response_format: { type: 'json_object' } }),
+        body: JSON.stringify({
+          model, messages, temperature: 0.1, response_format: { type: 'json_object' },
+          max_tokens: body.task === 'claims' || body.task === 'quiz' ? 4_000 : 2_000,
+          ...(/gpt-oss/.test(model) ? { reasoning_effort: body.task === 'quiz' ? 'medium' : 'low' } : {}),
+        }),
         signal: AbortSignal.timeout(25_000),
       });
       if (!r.ok) { lastErr = `${model}: ${r.status} ${(await r.text()).slice(0, 200)}`; if (r.status === 401) break; continue; }
