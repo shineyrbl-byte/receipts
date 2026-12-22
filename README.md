@@ -1,50 +1,74 @@
-# 🧾 Receipts
+# 🧾 Receipts: the viva game
 
-**The README says it. The code has to prove it.**
+**Can you defend your own code?** An AI professor reads a real GitHub repo and grills you on it. Every answer is checked against the actual lines. Bluffing costs a strike; "I don't know" doesn't. The more you LARP, the less you pass.
 
-Live: **https://receipts-rho-one.vercel.app** · Built from this blank repo during LARPATHON (Dec 22, 2026, 11:45–18:00 IST).
+▶️ **Play: https://receipts-rho-one.vercel.app** · Built from this blank repo during LARPATHON (Dec 22, 2026, 11:45–18:00 IST).
 
-Hackathon judges, recruiters and reviewers read a lot of READMEs that say "real-time RAG pipeline with fine-tuned models" over a repo that is a `setTimeout` and a hardcoded JSON file. Receipts is a LARP detector: paste a public GitHub repo and an AI auditor checks every claim against the actual source, then prints a receipt.
+## The real problem
 
-- Each claim gets a stamp: **PROVEN**, **PARTIAL**, **UNPROVEN** or **CONTRADICTED** (faked: canned responses, `Math.random()` as "AI", mock data shown as live).
-- Every verdict comes with **file:line receipts** that link to the exact line on GitHub.
-- **Code checks the AI's citations, not the AI.** If a cited path, line or snippet isn't really in the repo, the receipt is struck through. A "proven" with no surviving receipt is downgraded to unproven, so the auditor can't LARP either.
-- Weighted **LARP %** (headline claims count 3×), a shareable link (`?repo=owner/name`) and a Markdown export for review comments.
-- **Write-up mode:** paste a Devpost description, pitch or résumé bullets and check *those* claims against the repo.
+I ship fast with AI. Then a viva, a lab eval or an interview asks *"walk me through this function"* about my own repo, and I freeze. I LARP as the author: I nod, I bluff, I guess. Everyone in my batch does it.
 
-## How it works
+What actually works is boring: read your own code until you can explain it, and when you don't know, **say so** instead of bluffing, because a confident wrong answer burns more trust than an honest "I don't know". The game makes you feel the first part (a timer, a professor staring at you, your own code on screen) and rewards the second part.
+
+## How to play
+
+1. Pick **Daily viva #N** (same repo for everyone today) or **defend your own repo** (`owner/name`).
+2. The professor reads the code (you watch it happen) and asks **8 timed questions**: 2 warm-ups, then up to 6 written by the AI from real excerpts.
+3. Answer with 1–4, or 0 for **"I don't know"**. After every answer you get the **receipt**: the real lines from the repo with the answer line highlighted, linked to GitHub.
+4. You get a letter grade (A to E, BITS-style), a LARP % and a shareable emoji grid. Daily runs build a streak.
+
+### Scoring
+
+| Answer | Points | Patience |
+|---|---|---|
+| 🟩 Right | +100, plus up to +50 for speed | – |
+| ⬜ "I don't know" / time out | 0 | – |
+| 🟥 Wrong (a bluff) | −50 | −1 ☕ |
+
+Three bluffs and you're thrown out of the viva (grade capped at E). LARP % = bluffs / questions answered. Grade = share of questions right: A ≥ 90, A- ≥ 75, B ≥ 60, C ≥ 45, D ≥ 30, else E.
+
+## The twist
+
+It's your **own** code, or a real repo, not trivia. The game generates a fresh viva for **any public GitHub repo**, so it's endlessly replayable, and it doubles as actual revision before a real viva or interview. And it punishes LARPing (bluffs) harder than ignorance, which is the lesson.
+
+## AI mode: how puzzles are made and checked
 
 ```
-repo URL ─► GitHub API (repo + recursive tree: 2 calls) ─► raw files: up to 90 most telling source/config files, 1.8 MB
-README or pasted write-up ─► /api/llm task=claims ─► claims {verbatim quote, claim, kind, weight 1-3, grep hints}
-                                                     └─ quote checked against the text (flagged "paraphrased" if not found)
-for each claim (3 in parallel):
-   seed grep over the hints
-   loop ≤ N steps:  /api/llm task=step ─► {grep pattern} | {read path start end} | {verdict + evidence[]}
-                    tools run in the browser over the in-memory index; read can open any file in the tree on demand
-   checkEvidence(): path exists? line in range? snippet really on that line (±2)?  ─► settle() verdict
-LARP % = 1 − Σ weight·points / Σ weight     (proven 1, partial 0.5, unproven/contradicted 0)
+repo ─► GitHub API (2 calls) + raw files: up to 70 most telling source files
+     ├─► code-built questions (no AI): "Which file is this line from?" and "Finish your own line" (blanked identifier)
+     │     correct by construction: the answer key is the real file / the real identifier
+     └─► 4 excerpts (~55 lines, each starting at a function/class declaration)
+           ├─ Professor (LLM): writes 2 MCQs per excerpt + the line number and exact text that proves the answer
+           ├─ Citation check (code): that text must really be on that line (±2) of that file, or the question is dropped
+           └─ Blind TA (second LLM call): re-answers each question from the excerpt without seeing the key;
+              if it picks a different option (or says "ambiguous"), the question is dropped
 ```
 
-- **Models:** open-weight models on Groq's OpenAI-compatible API: `openai/gpt-oss-120b` first, falling back to `llama-3.3-70b-versatile`, `gpt-oss-20b`, `qwen3-32b`, `llama-4-scout` on rate limits. JSON mode, temperature 0.1.
-- **Not an open proxy:** the edge function (`api/llm.ts`) builds every prompt server-side; the browser only sends data (claim, file list, tool results), and inputs are size-capped.
-- **Agent tools** (`src/tools.ts`): `grep` (case-insensitive regex, capped hits per file), `read` (numbered lines, max 70), `checkEvidence`, `settle`, `larpScore`. All pure functions with unit tests.
-- **Frontend:** Vite + TypeScript, no framework. Runs the agent loop client-side so every grep/read streams into the visible "agent trace".
+Only questions that pass **both** checks are asked; the loading screen shows the professor and TA working, including what was thrown out and why. Options are shuffled client-side (models like putting the answer first). Daily vivas seed the RNG with the date and repo, so everyone gets the same repo and code-built questions.
+
+- **Free models:** open-weight `openai/gpt-oss-120b` on Groq's free tier (JSON mode, temp 0.1), falling back to `llama-3.3-70b-versatile`, `gpt-oss-20b`, `qwen3-32b`, `llama-4-scout` on rate limits.
+- **Not an open proxy:** `api/llm.ts` (Vercel edge function) builds every prompt itself; the browser only sends code excerpts and questions, size-capped.
+- **No key?** The game still runs as a code-only viva (the code-built questions). Players can paste their own free Groq key in Settings.
+
+## Bonus: README audit
+
+`/audit.html` runs the original Receipts auditor: it extracts every claim from a README and sends a tool-using agent (`grep` / `read`) into the code to prove or disprove each one, with machine-checked file:line citations.
 
 ## Run locally
 
 ```bash
 npm install
-npm test                      # 9 unit tests
-GROQ_API_KEY=gsk_... npx vercel dev   # app + /api/llm on http://localhost:3000
+npm test                                  # 16 unit tests (tools, citation checks, quiz engine, scoring)
+GROQ_API_KEY=gsk_... npx vercel dev       # game + /api/llm on http://localhost:3000
 ```
 
-No server key? Paste your own free Groq key (console.groq.com) under **settings** in the app; it stays in your browser's localStorage. A GitHub token there lifts the 60 requests/hour limit.
+Stack: Vite + TypeScript (no framework), Vercel edge function, GitHub REST + raw.githubusercontent.com, Groq.
 
-## Limits (honest ones)
+## Known limits
 
-- Indexes at most 90 files / 1.8 MB, ranked toward `src/`, `api/`, configs; the auditor can still `read` any other file. Huge monorepos get a partial view.
-- Static reading only: it can't prove runtime behaviour like "handles 10k req/s" and will say unproven rather than guess.
-- An LLM judges whether code *implements* a claim. Citations are machine-checked, but the judgement is still a judgement. Read the receipts.
+- Public repos only; GitHub allows 60 unauthenticated API requests/hour per player (each viva uses 2).
+- Reads at most 70 files / 1.5 MB, ranked toward `src/`, `api/` and declarations; huge monorepos get a partial view.
+- The blind TA uses the same model family as the professor, so a shared misconception could slip through both; the citation check and the receipt shown after every answer are there so you can see for yourself.
+- Repos with very little code (< 4 source files) can't fill a full viva.
 
 MIT licence.
