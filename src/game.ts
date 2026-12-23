@@ -2,7 +2,7 @@ import { llm, pool } from './agent.ts';
 import { loadRepo, fetchRaw, parseRepo, isIndexable, rankPaths, blobUrl, type Repo } from './github.ts';
 import type { Files } from './tools.ts';
 import { roasts, FALLBACK } from './roast.ts';
-import { LINES, EXCUSES, EXCUSE_COST, deck, twoWrong, streakBonus, title, type ExcuseId, type Title } from './fun.ts';
+import { LINES, PROFS, EVENTS, ALL_TITLES, planEvent, type ProfId, type EventId, EXCUSES, EXCUSE_COST, deck, twoWrong, streakBonus, title, type ExcuseId, type Title } from './fun.ts';
 import { play, isMuted, setMuted } from './sound.ts';
 import { rng, whereQuestion, blankQuestion, excerpts, vetQuestions, toQuestion, grade, points, shuffle, type Question } from './quiz.ts';
 
@@ -30,13 +30,29 @@ renderStats();
 const FACE = { calm: '🧑‍🏫', hmm: '🤨', pleased: '😌', angry: '😤', shocked: '😳', done: '📝', external: '🕵️' };
 const say = (mood: keyof typeof FACE, text: string) => { $('face').textContent = FACE[mood]; $('says').textContent = text; $('face').classList.remove('bump'); void $('face').offsetWidth; $('face').classList.add('bump'); };
 const line = deck();
+let prof: ProfId = (store.get('prof') ?? '') in PROFS ? (store.get('prof') as ProfId) : 'classic';
+const lines = () => ({ ...LINES, ...PROFS[prof].lines });
+function setProf(id: ProfId) {
+  prof = id; store.set('prof', id); FACE.calm = PROFS[id].face;
+  $('profs').innerHTML = (Object.keys(PROFS) as ProfId[]).map((k) => `<button type="button" data-prof="${k}" aria-pressed="${k === id}"><span>${PROFS[k].face}</span><b>${PROFS[k].name}</b><small>${PROFS[k].blurb}</small></button>`).join('');
+  $('profs').querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.onclick = () => { setProf(b.dataset.prof as ProfId); $('open-face').textContent = FACE.calm; play('excuse'); $('profs').querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus(); }));
+  $('open-face').textContent = FACE.calm;
+}
+setProf(prof);
+
+const collected = (): Set<string> => { try { return new Set(JSON.parse(store.get('titles') ?? '[]')); } catch { return new Set(); } };
+function renderShelf() {
+  const have = collected();
+  $('shelf').innerHTML = `<span>Titles collected ${ALL_TITLES.filter((t) => have.has(t.title)).length}/${ALL_TITLES.length}</span>` + ALL_TITLES.map((t) => have.has(t.title) ? `<i title="${esc(t.title)}">${t.emoji}</i>` : '<i class="locked" title="Still locked">?</i>').join('');
+}
+renderShelf();
 
 // ---- building the viva -----------------------------------------------------------------------------------
 // The player never waits for the AI: code-built questions are ready as soon as the files are, so the viva opens with
 // those while the professor and TA write and vet the AI questions in the background.
 type Loaded = { repo: Repo; files: Files; kb: number };
 type Viva = Loaded & {
-  built: Question[]; ai: Question[]; asked: Question[]; aiAsked: number; roast: string;
+  event: { at: number; id: EventId }; built: Question[]; ai: Question[]; asked: Question[]; aiAsked: number; roast: string;
   stats: { made: number; rejected: number; noKey: boolean }; pending: boolean; done: Promise<void>; wake: () => void; ready: Promise<void>;
 };
 let viva: Viva, runId = 0;
@@ -103,9 +119,10 @@ async function build(target: string, daily: boolean): Promise<Viva> {
   const loaded = await load(target);
   log(`Read ${loaded.files.size} files (${loaded.kb} KB). The professor sighed twice.`);
 
-  const r = rng(daily ? `${today}:${loaded.repo.owner}/${loaded.repo.name}` : `${Date.now()}:${Math.random()}`);
+  const seed = daily ? `${today}:${loaded.repo.owner}/${loaded.repo.name}` : `${Date.now()}:${Math.random()}`;
+  const r = rng(seed);
   const jabs = roasts(loaded.files, loaded.repo.truncated ? null : loaded.repo.paths);
-  const v: Viva = { ...loaded, built: [], ai: [], asked: [], aiAsked: 0, roast: jabs[0] ?? FALLBACK, stats: { made: 0, rejected: 0, noKey: false }, pending: true, done: Promise.resolve(), wake: () => {}, ready: Promise.resolve() };
+  const v: Viva = { ...loaded, event: planEvent(rng(`${seed}:event`)), built: [], ai: [], asked: [], aiAsked: 0, roast: jabs[0] ?? FALLBACK, stats: { made: 0, rejected: 0, noKey: false }, pending: true, done: Promise.resolve(), wake: () => {}, ready: Promise.resolve() };
   // All seeded picks happen before any AI call, so its timing can't change a daily viva's code-built questions.
   for (let i = 0; v.built.length < TOTAL && i < 40; i++) {
     const q = (i % 2 ? blankQuestion : whereQuestion)(v.files, r, `b${i}`);
@@ -169,23 +186,49 @@ function runTimer() {
   timer = window.setInterval(() => {
     left -= 0.25;
     if (left <= 0) return answer(-2);
-    if (heckled < 1 && left <= limit / 2) { heckled = 1; say(final ? 'external' : 'hmm', line(LINES.half)); }
-    if (heckled < 2 && left <= 5) { heckled = 2; say(final ? 'external' : 'hmm', line(LINES.hurry)); }
+    if (heckled < 1 && left <= limit / 2) { heckled = 1; say(final ? 'external' : 'hmm', line(lines().half)); }
+    if (heckled < 2 && left <= 5) { heckled = 2; say(final ? 'external' : 'hmm', line(lines().hurry)); }
     if (left <= 5 && Number.isInteger(left)) play('tick');
   }, 250);
+}
+
+let hinted = false, lightsOn = 0;
+const torch = (e: PointerEvent) => { $('dark').style.setProperty('--x', `${e.clientX}px`); $('dark').style.setProperty('--y', `${e.clientY}px`); };
+function lights() { clearTimeout(lightsOn); $('dark').hidden = true; document.removeEventListener('pointermove', torch); document.removeEventListener('pointerdown', torch); }
+
+/** The viva's one surprise. */
+function surprise() {
+  let id = viva.event.id;
+  if (id === 'refill' && patience >= PATIENCE) id = 'phone'; // nothing to refill
+  if (id === 'refill') { patience++; hud(); }
+  if (id === 'phone') { limit += 10; left = limit; runTimer(); }
+  if (id === 'hint') {
+    hinted = true;
+    const b = document.querySelector<HTMLButtonElement>(`.opt[data-i="${twoWrong(current.options.length, current.answer)[0]}"]`)!;
+    b.disabled = true; b.classList.add('gone'); renderExcuses();
+  }
+  if (id === 'blackout') {
+    const box = $('q-text').getBoundingClientRect();
+    $('dark').style.setProperty('--x', `${box.left + 120}px`); $('dark').style.setProperty('--y', `${box.top + 20}px`);
+    $('dark').hidden = false;
+    document.addEventListener('pointermove', torch); document.addEventListener('pointerdown', torch);
+    lightsOn = window.setTimeout(lights, 8000); // always comes back, so nobody loses a question to it
+  }
+  $('event').textContent = EVENTS[id].banner; $('event').hidden = false;
+  say('hmm', EVENTS[id].says); play(id === 'blackout' ? 'final' : 'excuse');
 }
 
 function renderExcuses() {
   $('excuses').innerHTML = (Object.keys(EXCUSES) as ExcuseId[]).map((id) => {
     const e = EXCUSES[id];
-    const off = answered || !excusesLeft.has(id) || (id === 'teammate' && !hasSpare(viva));
+    const off = answered || !excusesLeft.has(id) || (id === 'teammate' && !hasSpare(viva)) || (id === 'machine' && hinted);
     return `<button data-excuse="${id}" class="${excusesLeft.has(id) ? '' : 'used'}" ${off ? 'disabled' : ''}><b><kbd>${e.key}</kbd> "${e.label}"</b><small>${e.does}</small></button>`;
   }).join('');
   $('excuses').querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.onclick = () => excuse(b.dataset.excuse as ExcuseId)));
 }
 
 function excuse(id: ExcuseId) {
-  if (answered || !excusesLeft.has(id) || (id === 'teammate' && !hasSpare(viva))) return;
+  if (answered || !excusesLeft.has(id) || (id === 'teammate' && !hasSpare(viva)) || (id === 'machine' && hinted)) return;
   excusesLeft.delete(id);
   score -= EXCUSE_COST;
   play('excuse');
@@ -199,7 +242,7 @@ function excuse(id: ExcuseId) {
 function ask(q: Question, swapped = false) {
   current = q;
   const first = viva.asked.length === 1;
-  answered = false; heckled = 0;
+  answered = false; heckled = 0; hinted = false; lights(); $('event').hidden = true;
   if (!swapped) final = viva.asked.length > 1 && viva.asked.length >= total(viva);
   document.body.classList.toggle('final', final);
   hud(); renderExcuses();
@@ -212,16 +255,17 @@ function ask(q: Question, swapped = false) {
   $('opts').innerHTML = q.options.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd><span>${esc(o)}</span></button>`).join('')
     + `<button class="opt idk" data-i="-1"><kbd>0</kbd><span>I don't know (no strike)</span></button>`;
   $('opts').querySelectorAll<HTMLButtonElement>('.opt').forEach((b) => (b.onclick = () => answer(Number(b.dataset.i))));
-  if (final) { say('external', LINES.final); if (!swapped) play('final'); }
-  else say(first ? 'calm' : 'hmm', first ? viva.roast : line(q.kind === 'ai' ? LINES.askAi : LINES.askCode));
+  if (final) { say('external', lines().final); if (!swapped) play('final'); }
+  else say(first ? 'calm' : 'hmm', first ? viva.roast : line(q.kind === 'ai' ? lines().askAi : lines().askCode));
   if (location.hash === '#demo') document.body.dataset.answer = String(q.answer); // lets the demo-video recorder play a scripted run
   limit = q.kind === 'ai' ? 30 : 20; left = limit;
   runTimer();
+  if (!swapped && !final && viva.asked.length === viva.event.at) surprise();
 }
 
 function answer(i: number) {
   if (answered) return;
-  answered = true; clearInterval(timer);
+  answered = true; clearInterval(timer); lights();
   const q = current;
   const outcome = i === -2 ? 'timeout' : i === -1 ? 'idk' : i === q.answer ? 'right' : 'wrong';
   streak = outcome === 'right' ? streak + 1 : 0;
@@ -236,7 +280,7 @@ function answer(i: number) {
     if (k === q.answer) b.classList.add('right'); else if (k === i) b.classList.add('wrong');
   });
   const mood = final ? 'external' : outcome === 'right' ? 'pleased' : outcome === 'wrong' ? (patience <= 0 ? 'angry' : 'shocked') : 'hmm';
-  say(mood, line(bonus ? LINES.streak : outcome !== 'wrong' ? LINES[outcome] : patience <= 0 ? LINES.out : patience === 1 ? LINES.lastCup : LINES.wrong));
+  say(mood, line(bonus ? lines().streak : outcome !== 'wrong' ? lines()[outcome] : patience <= 0 ? lines().out : patience === 1 ? lines().lastCup : lines().wrong));
   play(bonus ? 'streak' : outcome === 'timeout' ? 'idk' : outcome);
   hud(); renderExcuses();
   // the receipt: the real lines from the repo, with the answer line marked
@@ -262,12 +306,17 @@ async function next() {
 function finish() {
   document.body.classList.remove('final');
   show('s-end');
+  window.scrollTo({ top: 0 });
   const right = grid.filter((g) => g === '🟩').length, wrong = grid.filter((g) => g === '🟥').length;
   const pct = Math.round(100 * right / Math.max(1, grid.length));
   const g = grade(patience <= 0 ? Math.min(pct, 29) : pct);
   const larp = grid.length ? Math.round(100 * wrong / grid.length) : 0;
   result = title(right, wrong, grid.length - right - wrong, patience <= 0);
   $('g-title').textContent = `${result.emoji} ${result.title}`;
+  const have = collected();
+  $('g-new').hidden = have.has(result.title);
+  store.set('titles', JSON.stringify([...have.add(result.title)]));
+  renderShelf();
   $('g-remark').textContent = `"${result.remark}"`;
   $('g-excuses').textContent = `${3 - excusesLeft.size} of 3`;
   const good = patience > 0 && pct >= 75;

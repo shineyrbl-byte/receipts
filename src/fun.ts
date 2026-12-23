@@ -14,6 +14,53 @@ export const LINES = {
   final: 'I\'m the external examiner. I flew in for this. Double points.',
 };
 
+export type Lines = typeof LINES;
+export type ProfId = 'classic' | 'nice' | 'founder';
+/** Who runs the viva. Each keeps the same rules and overrides whichever lines suit them. */
+export const PROFS: Record<ProfId, { face: string; name: string; blurb: string; lines: Partial<Lines> }> = {
+  classic: { face: '🧑‍🏫', name: 'The Classic', blurb: 'Has seen every excuse', lines: {} },
+  nice: { face: '🥹', name: 'The Nice One', blurb: 'Not angry. Just disappointed', lines: {
+    right: ['Oh, well done! I told the others you could do it.', 'Yes! I\'m putting this one on my fridge.', 'Correct! I never doubted you. They did.', 'Lovely. Have a biscuit.'],
+    wrong: ['Oh. No. That\'s okay. I\'ll just write... "tries hard".', 'I believed you. I want you to know that.', 'It\'s fine. I\'m fine. Next one.', 'I told my mother about you.'],
+    lastCup: ['I\'ve only one coffee left. I\'m not upset. I\'m just quiet.'],
+    out: ['I\'m going to go and look out of a window for a while.'],
+    idk: ['Thank you for being honest with me. It means a lot.', 'That\'s okay! Not knowing is where knowing starts.', 'See? That wasn\'t so hard.'],
+    timeout: ['Did you fall asleep? Do you need a blanket?', 'No rush. Well. There was a rush. It\'s over now.'],
+    streak: ['I\'m not crying. It\'s the whiteboard marker.'],
+    askCode: ['A nice easy one for you.', 'You\'ll love this. You wrote it!', 'Deep breath. You\'ve got this. Probably.'],
+    askAi: ['This one\'s tricky. I\'ve said a little prayer.', 'Just tell me what you see. No wrong answers. Three wrong answers.'],
+    half: ['Take all the time you need. You have half of it left.', 'I\'m smiling supportively.', 'Would a hug help? The rules say no.'],
+    hurry: ['I don\'t want to pressure you. The clock does.'],
+  } },
+  founder: { face: '🤑', name: 'The Founder', blurb: 'Dropped out to disrupt vivas', lines: {
+    right: ['Huge. Let\'s circle back and monetise that.', 'Correct. You\'re hired. It\'s unpaid.', 'Love it. Shipping that answer to prod.', 'Big if true. And it is true.'],
+    wrong: ['Wrong, but the confidence? Fundable.', 'That\'s not a bug, that\'s your whole personality.', 'We call that a pivot.', 'I\'d put that in the pitch deck. I wouldn\'t ship it.'],
+    lastCup: ['We have one coffee of runway left.'],
+    out: ['We\'re going in a different direction. It\'s the door.'],
+    idk: ['Radical transparency. I hate it. Respect.', 'Great, let\'s take that offline.', 'You\'ll never raise a seed round like that.'],
+    timeout: ['Speed is a feature. You don\'t have it.', 'My smartwatch says I\'ve lost interest.'],
+    streak: ['Up and to the right! Somebody screenshot this graph.'],
+    askCode: ['Quick sync on this line.', 'Low-hanging fruit. Pick it.', 'Explain it like I\'m an investor.'],
+    askAi: ['Deep dive time. I didn\'t read it either.', 'Walk me through the moat here.', 'What does this do, and can it be a subscription?'],
+    half: ['I have a hard stop. It\'s you.', 'Have you tried asking it to be a 10x answer?', 'I\'m replying to emails while you think.'],
+    hurry: ['Move fast. Break something. Just click.'],
+  } },
+};
+
+export type EventId = 'blackout' | 'hint' | 'refill' | 'phone';
+/** One surprise per viva. None of them can cost the player anything. */
+export const EVENTS: Record<EventId, { banner: string; says: string }> = {
+  blackout: { banner: '🔦 Power cut! Use your torch until the lights come back', says: 'Nobody panic. The viva continues.' },
+  hint: { banner: '🤫 The TA coughs loudly at one wrong answer', says: 'Is somebody coughing? Ignore that.' },
+  refill: { banner: '☕ The canteen delivers. One coffee restored', says: 'Ah. I feel briefly generous.' },
+  phone: { banner: '📱 The professor\'s phone rings. +10 seconds', says: 'Hello? No, I\'m busy ruining someone\'s afternoon.' },
+};
+/** Which question (4th to 6th) gets the surprise, and which one it is. Seeded, so a daily viva is the same for everyone. */
+export function planEvent(rand: () => number): { at: number; id: EventId } {
+  const ids = Object.keys(EVENTS) as EventId[];
+  return { at: 4 + Math.floor(rand() * 3), id: ids[Math.floor(rand() * ids.length)] };
+}
+
 export type Excuse = { key: string; label: string; does: string; reply: string };
 export const EXCUSE_COST = 25;
 export const EXCUSES: Record<'machine' | 'update' | 'teammate', Excuse> = {
@@ -58,3 +105,6 @@ export function title(right: number, wrong: number, idk: number, thrownOut: bool
   if (right / n >= 0.45) return { emoji: '⇥', title: 'Senior Tab-Key Engineer', remark: 'You accepted the suggestions. Some of them stayed with you.' };
   return { emoji: '🔍', title: 'Survivor of Git Blame', remark: 'Your name is on it. That\'s about all we could prove.' };
 }
+
+/** Every title there is to collect, in the order the home page shows them. */
+export const ALL_TITLES: Title[] = [title(8, 0, 0, false), title(7, 1, 0, false), title(4, 2, 2, false), title(3, 2, 3, false), title(2, 2, 4, false), title(5, 3, 0, false), title(0, 0, 8, false), title(0, 3, 0, true)];

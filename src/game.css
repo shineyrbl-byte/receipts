@@ -29,7 +29,7 @@ h1 em { color: var(--pink); }
 .openers .picked { border-color: var(--pink); background: #ff5c8a22; }
 .open-rule { text-wrap: balance; max-width: 640px; min-height: 3.1em; margin: 16px auto 0; color: #d3dccf; }
 .open-rule.bad { color: #ff9d9b; } .open-rule.good { color: #8fe0b0; }
-.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 26px; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
 .mode { text-align: left; padding: 18px; border-radius: 14px; border: 1px solid #ffffff1f; background: #ffffff08; color: var(--ink); display: flex; flex-direction: column; gap: 6px; }
 .mode small { color: var(--muted); text-transform: uppercase; letter-spacing: .1em; font-size: 12px; }
 .mode.daily { border-color: var(--yellow); background: #ffd16612; transition: transform .15s; }
@@ -97,6 +97,19 @@ h1 em { color: var(--pink); }
 .ticker { text-align: center; color: var(--muted); font: 12px var(--mono); margin: 14px 0 0; min-height: 1.5em; }
 .keys { text-align: center; color: var(--muted); font-size: 12px; margin-top: 14px; }
 
+/* professors, titles, surprises */
+.profs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+.profs button { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; text-align: left; padding: 8px 12px; border-radius: 12px; border: 1px solid #ffffff1f; background: #ffffff08; color: var(--ink); }
+.profs button:hover { border-color: #ffffff55; } .profs [aria-pressed=true] { border-color: var(--pink); background: #ff5c8a1c; }
+.profs span { grid-row: span 2; font-size: 28px; } .profs b { font-size: 15px; line-height: 1.3; } .profs small { color: var(--muted); line-height: 1.3; }
+.shelf { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 20px; color: var(--muted); font: 13px var(--mono); }
+.shelf span { margin-right: 6px; } .shelf i { width: 30px; height: 30px; display: grid; place-items: center; font-style: normal; font-size: 17px; border-radius: 8px; background: #ffffff14; }
+.shelf .locked { background: none; border: 1px dashed #ffffff33; font-size: 13px; }
+.event { margin-top: 12px; padding: 8px 14px; border-radius: 10px; background: var(--yellow); color: #23201b; font-weight: 700; text-align: center; animation: print .35s ease-out; }
+.dark { position: fixed; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(circle 150px at var(--x, 50%) var(--y, 50%), transparent 35%, #050806f5 100%); }
+.dark[hidden], .event[hidden], .slip-new[hidden] { display: none; }
+.slip-new { display: inline-block; margin-top: 6px; padding: 1px 10px; border-radius: 999px; background: var(--yellow); font-size: 12px; font-weight: 700; }
+
 /* excuses */
 .excuses-h { margin: 14px 0 6px; color: var(--muted); font: 12px var(--mono); text-align: center; }
 .excuses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -133,4 +146,4 @@ body.final .card { border-color: var(--pink); }
 .end-actions button { padding: 10px 16px; border-radius: 10px; border: 1px solid #ffffff2a; background: #ffffff0d; color: var(--ink); font-weight: 600; }
 .end-actions #share { background: var(--pink); color: #1a0d12; border: 0; }
 .aside { text-align: center; color: var(--muted); font-size: 14px; margin-top: 18px; }
-@media (max-width: 640px) { .excuses { grid-template-columns: 1fr; } .excuses button { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .excuses small { text-align: right; } .stats { font-size: 11px; } .brand span { display: none; } .modes, .opts-grid { grid-template-columns: 1fr; } .q-text { font-size: 19px; } }
+@media (max-width: 640px) { .profs { grid-template-columns: 1fr; gap: 6px; } .excuses { grid-template-columns: 1fr; } .excuses button { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .excuses small { text-align: right; } .stats { font-size: 11px; } .brand span { display: none; } .modes, .opts-grid { grid-template-columns: 1fr; } .q-text { font-size: 19px; } }

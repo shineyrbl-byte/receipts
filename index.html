@@ -28,6 +28,8 @@
         <p class="open-rule" id="open-rule" aria-live="polite">An AI professor grills you on real code. Bluffing hurts. Honesty doesn't.</p>
       </div>
 
+      <div class="profs" id="profs" role="group" aria-label="Choose your professor"></div>
+
       <div class="modes">
         <button class="mode daily" id="daily"><small>Daily viva #<span id="day-no"></span></small><b id="daily-repo"></b><span>Same repo for everyone today</span></button>
         <form class="mode own" id="form">
@@ -39,6 +41,7 @@
       <div class="examples">Or try: <button data-ex="shineyrbl-byte/receipts">this game's own repo</button><button data-ex="karpathy/minGPT">karpathy/minGPT</button><button data-ex="shineyrbl-byte/hearsay">shineyrbl-byte/hearsay</button><button data-ex="pmndrs/zustand">pmndrs/zustand</button></div>
       <div class="err" id="err" hidden></div>
 
+      <div class="shelf" id="shelf"></div>
       <div class="rules">
         <div><b>🟩 Right</b> +100, plus up to +50 for speed</div>
         <div><b>⬜ "I don't know"</b> 0, no strike</div>
@@ -62,6 +65,7 @@
       <div class="hud"><span class="hearts" id="hearts"></span><span>Q <b id="qno"></b></span><span>Score <b id="score">0</b></span></div>
       <div class="timer"><div id="timebar"></div></div>
       <div class="prof"><div class="face" id="face">🧑‍🏫</div><div class="bubble" id="says"></div></div>
+      <div class="event" id="event" role="status" hidden></div>
       <div class="card">
         <div class="q-kind" id="q-kind"></div>
         <h2 class="q-text" id="q-text"></h2>
@@ -86,6 +90,7 @@
         <div class="slip-repo" id="g-repo"></div>
         <div class="slip-grade" id="g-letter"></div>
         <div class="slip-title" id="g-title"></div>
+        <div class="slip-new" id="g-new" hidden>New title unlocked</div>
         <div class="slip-remark" id="g-remark"></div>
         <div class="slip-note" id="g-note"></div>
         <div class="slip-row"><span>Score</span><b id="g-score"></b></div>
@@ -99,6 +104,7 @@
       <p class="aside">Want to check a README's claims instead? <a href="/audit.html">Run the full Receipts audit →</a></p>
     </section>
   </main>
+  <div class="dark" id="dark" aria-hidden="true" hidden></div>
   <footer>Built from a blank repo at LARPATHON 2026 · open-weight models on Groq · <a href="https://github.com/shineyrbl-byte/receipts">source</a></footer>
   <script type="module" src="/src/game.ts"></script>
 </body>

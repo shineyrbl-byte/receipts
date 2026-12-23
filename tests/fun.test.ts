@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deck, twoWrong, streakBonus, title, LINES } from '../src/fun.ts';
+import { deck, twoWrong, streakBonus, title, LINES, PROFS, EVENTS, ALL_TITLES, planEvent } from '../src/fun.ts';
+import { rng } from '../src/quiz.ts';
 
 test('the professor uses every line before repeating one', () => {
   const pick = deck();
@@ -22,4 +23,18 @@ test('titles match how the viva went', () => {
   assert.equal(title(5, 3, 0, true).title, 'Escorted Out by Security');
   assert.equal(title(5, 3, 0, false).title, 'Chief LARP Officer');
   assert.equal(title(6, 1, 1, false).title, 'Suspiciously Competent');
+});
+
+test('all eight titles are different and reachable', () => {
+  assert.equal(new Set(ALL_TITLES.map((t) => t.title)).size, 8);
+  const all = new Set(ALL_TITLES.map((t) => t.title));
+  for (let r = 0; r <= 8; r++) for (let w = 0; r + w <= 8; w++) assert.ok(all.has(title(r, w, 8 - r - w, w >= 3).title));
+});
+test('surprises land on questions 4 to 6, and a seed always gives the same one', () => {
+  const seen = new Set<string>();
+  for (let i = 0; i < 200; i++) { const e = planEvent(rng(`s${i}`)); assert.ok(e.at >= 4 && e.at <= 6); assert.deepEqual(e, planEvent(rng(`s${i}`))); seen.add(e.id); }
+  assert.deepEqual([...seen].sort(), Object.keys(EVENTS).sort());
+});
+test('every professor has a line for every moment', () => {
+  for (const p of Object.values(PROFS)) for (const v of Object.values({ ...LINES, ...p.lines })) assert.ok(v.length > 0);
 });
