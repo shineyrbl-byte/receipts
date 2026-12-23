@@ -13,7 +13,7 @@ What actually works is boring: read your own code until you can explain it, and 
 ## How to play
 
 1. Pick **Daily viva #N** (same repo for everyone today) or **defend your own repo** (`owner/name`).
-2. The professor reads the code (you watch it happen) and asks **8 timed questions**: 2 warm-ups, then up to 6 written by the AI from real excerpts.
+2. The professor opens with a jab about something really in the repo, then asks **8 timed questions**: 2 warm-ups built from the code straight away, then up to 6 that the AI writes from real excerpts while you play.
 3. Answer with 1–4, or 0 for **"I don't know"**. After every answer you get the **receipt**: the real lines from the repo with the answer line highlighted, linked to GitHub.
 4. You get a letter grade (A to E, BITS-style), a LARP % and a shareable emoji grid. Daily runs build a streak.
 
@@ -44,7 +44,7 @@ repo ─► GitHub API (2 calls) + raw files: up to 70 most telling source files
               if it picks a different option (or says "ambiguous"), the question is dropped
 ```
 
-Only questions that pass **both** checks are asked; the loading screen shows the professor and TA working, including what was thrown out and why. Options are shuffled client-side (models like putting the answer first). Daily vivas seed the RNG with the date and repo, so everyone gets the same repo and code-built questions.
+Only questions that pass **both** checks are asked. This runs in the background during the warm-ups, and a line under the question shows what the TA kept and binned; if the AI is slow, code-built questions fill in. Options are shuffled client-side (models like putting the answer first). Daily vivas seed the RNG with the date and repo, so everyone gets the same repo and code-built questions.
 
 - **Free models:** open-weight `openai/gpt-oss-120b` on Groq's free tier (JSON mode, temp 0.1), falling back to `llama-3.3-70b-versatile`, `gpt-oss-20b`, `qwen3-32b`, `llama-4-scout` on rate limits.
 - **Not an open proxy:** `api/llm.ts` (Vercel edge function) builds every prompt itself; the browser only sends code excerpts and questions, size-capped.

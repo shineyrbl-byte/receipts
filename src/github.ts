@@ -41,9 +41,11 @@ async function gh(path: string, token?: string): Promise<any> {
 }
 
 export async function loadRepo(owner: string, name: string, token?: string): Promise<Repo> {
-  const meta = await gh(`/repos/${owner}/${name}`, token);
+  const [meta, tree] = await Promise.all([ // HEAD = the default branch, so neither call has to wait for the other
+    gh(`/repos/${owner}/${name}`, token),
+    gh(`/repos/${owner}/${name}/git/trees/HEAD?recursive=1`, token),
+  ]);
   const branch = meta.default_branch as string;
-  const tree = await gh(`/repos/${owner}/${name}/git/trees/${encodeURIComponent(branch)}?recursive=1`, token);
   const paths = (tree.tree as { path: string; type: string; size?: number }[]).filter((t) => t.type === 'blob' && (t.size ?? 0) < 400_000).map((t) => t.path);
   const readmePath = paths.filter((p) => /^readme(\.(md|markdown|rst|txt))?$/i.test(p))[0] ?? paths.find((p) => /(^|\/)readme\.md$/i.test(p)) ?? null;
   return { owner: meta.owner.login, name: meta.name, branch, description: meta.description ?? '', stars: meta.stargazers_count ?? 0, paths, readmePath, truncated: !!tree.truncated };

@@ -16,12 +16,19 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px
 
 /* start */
 .intro { text-align: center; padding: 34px 0 10px; }
+.big-face .face { display: inline-block; font-size: inherit; }
 .big-face { font-size: 72px; line-height: 1; animation: bob 3s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-6px) rotate(-3deg); } }
 h1 { font-size: clamp(32px, 6vw, 52px); margin: 12px 0 14px; letter-spacing: -.02em; }
 h1 em { color: var(--pink); }
-.lede { max-width: 640px; margin: 0 auto 10px; color: #d3dccf; }
-.lede b { color: var(--chalk); }
+#open-says { display: grid; place-items: center; min-height: 72px; line-height: 1.15; text-wrap: balance; }
+#open-says.reply { font-size: clamp(22px, 3.6vw, 32px); }
+.openers { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.openers button { padding: 11px 18px; border-radius: 999px; border: 1px solid #ffffff33; background: #ffffff0d; color: var(--ink); font-weight: 600; transition: transform .1s, border-color .15s; }
+.openers button:hover { border-color: var(--yellow); transform: translateY(-1px); }
+.openers .picked { border-color: var(--pink); background: #ff5c8a22; }
+.open-rule { text-wrap: balance; max-width: 640px; min-height: 3.1em; margin: 16px auto 0; color: #d3dccf; }
+.open-rule.bad { color: #ff9d9b; } .open-rule.good { color: #8fe0b0; }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 26px; }
 .mode { text-align: left; padding: 18px; border-radius: 14px; border: 1px solid #ffffff1f; background: #ffffff08; color: var(--ink); display: flex; flex-direction: column; gap: 6px; }
 .mode small { color: var(--muted); text-transform: uppercase; letter-spacing: .1em; font-size: 12px; }
@@ -87,6 +94,7 @@ h1 em { color: var(--pink); }
 .rv-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; flex-wrap: wrap; }
 .rv-foot a { color: #2a6f97; font-size: 13px; }
 #next { padding: 10px 18px; border: 0; border-radius: 8px; background: var(--p-ink); color: var(--paper); font-weight: 700; }
+.ticker { text-align: center; color: var(--muted); font: 12px var(--mono); margin: 14px 0 0; min-height: 1.5em; }
 .keys { text-align: center; color: var(--muted); font-size: 12px; margin-top: 14px; }
 
 /* end */

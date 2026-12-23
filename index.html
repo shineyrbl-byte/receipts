@@ -18,10 +18,14 @@
     <!-- start -->
     <section class="screen" id="s-start">
       <div class="intro">
-        <div class="big-face">🧑‍🏫</div>
-        <h1>"So. <em>You</em> built this?"</h1>
-        <p class="lede">I ship fast with AI. Then a viva or an interview asks me about my own code, and I freeze. That's my real problem: I LARP as the author.</p>
-        <p class="lede">In this game an AI professor reads a real GitHub repo and grills you on it. Every answer is checked against the actual lines. <b>Bluffing costs a strike. "I don't know" doesn't.</b> Three bluffs and you're out. The more you LARP, the less you pass.</p>
+        <div class="big-face"><span class="face" id="open-face">🧑‍🏫</span></div>
+        <h1 id="open-says" aria-live="polite"><span>"So. <em>You</em> built this?"</span></h1>
+        <div class="openers">
+          <button data-open="all">Yes. Every line.</button>
+          <button data-open="bit">The AI helped a bit</button>
+          <button data-open="idk">I don't know how it works</button>
+        </div>
+        <p class="open-rule" id="open-rule" aria-live="polite">An AI professor grills you on real code. Bluffing hurts. Honesty doesn't.</p>
       </div>
 
       <div class="modes">
@@ -69,6 +73,7 @@
         <div class="rv-code" id="rv-code"></div>
         <div class="rv-foot"><a id="rv-link" target="_blank" rel="noopener"></a><button id="next">Next →</button></div>
       </div>
+      <p class="ticker" id="ticker" aria-live="off"></p>
       <p class="keys">Keys: 1–4 answer · 0 "I don't know" · Enter next</p>
     </section>
 
