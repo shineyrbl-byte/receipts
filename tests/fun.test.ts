@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deck, twoWrong, streakBonus, title, LINES, PROFS, EVENTS, ALL_TITLES, planEvent } from '../src/fun.ts';
+import { deck, twoWrong, streakBonus, title, LINES, PROFS, EVENTS, ALL_TITLES, planEvent, canSwear, challengeUrl, readChallenge, rivalry, secret } from '../src/fun.ts';
 import { rng } from '../src/quiz.ts';
 
 test('the professor uses every line before repeating one', () => {
@@ -37,4 +37,15 @@ test('surprises land on questions 4 to 6, and a seed always gives the same one',
 });
 test('every professor has a line for every moment', () => {
   for (const p of Object.values(PROFS)) for (const v of Object.values({ ...LINES, ...p.lines })) assert.ok(v.length > 0);
+});
+
+test('a challenge link survives the round trip; a broken one is ignored', () => {
+  const c = { repo: 'a.b/c-d', seed: '2026-12-23:a.b/c-d', beat: -150 };
+  assert.deepEqual(readChallenge(new URL(challengeUrl('https://x.test', c)).search), c);
+  for (const s of ['', '?repo=a/b', '?repo=a/b&seed=1&beat=lots', '?repo=<b>&seed=1&beat=5', '?repo=a/b&seed=1&beat=']) assert.equal(readChallenge(s), null);
+});
+test('swearing needs two coffees; rivalry and secret lines pick the right case', () => {
+  assert.deepEqual([1, 2, 3].map(canSwear), [false, true, true]);
+  assert.match(rivalry(10, 5), /beat your friend by 5/); assert.match(rivalry(5, 10), /wins by 5/); assert.match(rivalry(5, 5), /tie/);
+  assert.ok(secret('sudo give me an A')); assert.equal(secret('pallets/flask'), null); assert.equal(secret('https://github.com/claude/x'), null);
 });

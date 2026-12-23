@@ -2,7 +2,7 @@ import { llm, pool } from './agent.ts';
 import { loadRepo, fetchRaw, parseRepo, isIndexable, rankPaths, blobUrl, type Repo } from './github.ts';
 import type { Files } from './tools.ts';
 import { roasts, FALLBACK } from './roast.ts';
-import { LINES, PROFS, EVENTS, ALL_TITLES, planEvent, type ProfId, type EventId, EXCUSES, EXCUSE_COST, deck, twoWrong, streakBonus, title, type ExcuseId, type Title } from './fun.ts';
+import { SWEAR, canSwear, challengeUrl, readChallenge, rivalry, secret, type Challenge, LINES, PROFS, EVENTS, ALL_TITLES, planEvent, type ProfId, type EventId, EXCUSES, EXCUSE_COST, deck, twoWrong, streakBonus, title, type ExcuseId, type Title } from './fun.ts';
 import { play, isMuted, setMuted } from './sound.ts';
 import { rng, whereQuestion, blankQuestion, excerpts, vetQuestions, toQuestion, grade, points, shuffle, type Question } from './quiz.ts';
 
@@ -52,7 +52,7 @@ renderShelf();
 // those while the professor and TA write and vet the AI questions in the background.
 type Loaded = { repo: Repo; files: Files; kb: number };
 type Viva = Loaded & {
-  event: { at: number; id: EventId }; built: Question[]; ai: Question[]; asked: Question[]; aiAsked: number; roast: string;
+  seed: string; event: { at: number; id: EventId }; built: Question[]; ai: Question[]; asked: Question[]; aiAsked: number; roast: string;
   stats: { made: number; rejected: number; noKey: boolean }; pending: boolean; done: Promise<void>; wake: () => void; ready: Promise<void>;
 };
 let viva: Viva, runId = 0;
@@ -110,7 +110,7 @@ async function writeAiQuestions(v: Viva, ex: ReturnType<typeof excerpts>, r: () 
   });
 }
 
-async function build(target: string, daily: boolean): Promise<Viva> {
+async function build(target: string, daily: boolean, fixedSeed?: string): Promise<Viva> {
   const ref = parseRepo(target);
   if (!ref) throw new Error('Use owner/name or a github.com link.');
   show('s-load'); $('log').innerHTML = ''; $('ticker').textContent = '';
@@ -119,10 +119,11 @@ async function build(target: string, daily: boolean): Promise<Viva> {
   const loaded = await load(target);
   log(`Read ${loaded.files.size} files (${loaded.kb} KB). The professor sighed twice.`);
 
-  const seed = daily ? `${today}:${loaded.repo.owner}/${loaded.repo.name}` : `${Date.now()}:${Math.random()}`;
+  const seed = fixedSeed ?? (daily ? `${today}:${loaded.repo.owner}/${loaded.repo.name}` : `${Date.now()}:${Math.random()}`);
   const r = rng(seed);
+  if (`${loaded.repo.owner}/${loaded.repo.name}`.toLowerCase() === 'shineyrbl-byte/receipts') log('Wait. This is my own source code. I feel exposed.');
   const jabs = roasts(loaded.files, loaded.repo.truncated ? null : loaded.repo.paths);
-  const v: Viva = { ...loaded, event: planEvent(rng(`${seed}:event`)), built: [], ai: [], asked: [], aiAsked: 0, roast: jabs[0] ?? FALLBACK, stats: { made: 0, rejected: 0, noKey: false }, pending: true, done: Promise.resolve(), wake: () => {}, ready: Promise.resolve() };
+  const v: Viva = { ...loaded, seed, event: planEvent(rng(`${seed}:event`)), built: [], ai: [], asked: [], aiAsked: 0, roast: jabs[0] ?? FALLBACK, stats: { made: 0, rejected: 0, noKey: false }, pending: true, done: Promise.resolve(), wake: () => {}, ready: Promise.resolve() };
   // All seeded picks happen before any AI call, so its timing can't change a daily viva's code-built questions.
   for (let i = 0; v.built.length < TOTAL && i < 40; i++) {
     const q = (i % 2 ? blankQuestion : whereQuestion)(v.files, r, `b${i}`);
@@ -171,10 +172,12 @@ const total = (v: Viva) => (v.pending ? TOTAL : Math.min(TOTAL, v.asked.length +
 let current: Question, advancing = false, score = 0, patience = PATIENCE, timer = 0, left = 0, limit = 0, answered = false;
 let grid: string[] = [], dailyRun = false, currentTarget = '';
 let streak = 0, final = false, heckled = 0, excusesLeft = new Set<ExcuseId>(), result: Title;
+let sworn = false, rival: Challenge | null = null;
 
 function hud() {
   $('hearts').innerHTML = Array.from({ length: PATIENCE }, (_, i) => `<span class="${i < patience ? '' : 'lost'}">☕</span>`).join('');
   $('score').textContent = String(score);
+  $('rival').textContent = rival ? ` / ${rival.beat} to beat` : '';
   $('qno').textContent = `${viva.asked.length}/${total(viva)}`;
 }
 
@@ -200,7 +203,7 @@ function lights() { clearTimeout(lightsOn); $('dark').hidden = true; document.re
 function surprise() {
   let id = viva.event.id;
   if (id === 'refill' && patience >= PATIENCE) id = 'phone'; // nothing to refill
-  if (id === 'refill') { patience++; hud(); }
+  if (id === 'refill') { patience++; hud(); renderSwear(); }
   if (id === 'phone') { limit += 10; left = limit; runTimer(); }
   if (id === 'hint') {
     hinted = true;
@@ -216,6 +219,20 @@ function surprise() {
   }
   $('event').textContent = EVENTS[id].banner; $('event').hidden = false;
   say('hmm', EVENTS[id].says); play(id === 'blackout' ? 'final' : 'excuse');
+}
+
+function renderSwear() {
+  const b = $<HTMLButtonElement>('swear');
+  b.disabled = answered || !canSwear(patience);
+  b.setAttribute('aria-pressed', String(sworn));
+  b.innerHTML = sworn ? '<b>🤞 Under oath.</b> Right: points ×2 · wrong: two ☕' : canSwear(patience) ? '<b><kbd>S</kbd> Swear on it?</b> Right: points ×2 · wrong: two ☕' : '<b>Swear on it?</b> You need two ☕ to swear on';
+  document.body.classList.toggle('sworn', sworn && !answered);
+}
+function swear() {
+  if (answered || !canSwear(patience)) return;
+  sworn = !sworn;
+  if (sworn) { say(final ? 'external' : 'shocked', line(SWEAR.on)); play('final'); }
+  renderSwear();
 }
 
 function renderExcuses() {
@@ -242,10 +259,10 @@ function excuse(id: ExcuseId) {
 function ask(q: Question, swapped = false) {
   current = q;
   const first = viva.asked.length === 1;
-  answered = false; heckled = 0; hinted = false; lights(); $('event').hidden = true;
+  answered = false; heckled = 0; hinted = false; sworn = false; lights(); $('event').hidden = true;
   if (!swapped) final = viva.asked.length > 1 && viva.asked.length >= total(viva);
   document.body.classList.toggle('final', final);
-  hud(); renderExcuses();
+  hud(); renderExcuses(); renderSwear();
   $('reveal').hidden = true;
   window.scrollTo({ top: 0, behavior: 'smooth' });
   $('q-kind').textContent = (final ? 'Final question ×2 · ' : '') + (q.kind === 'ai' ? `AI professor · ${q.path}` : q.kind === 'where' ? 'Warm-up · where is it?' : 'Warm-up · finish the line');
@@ -270,9 +287,9 @@ function answer(i: number) {
   const outcome = i === -2 ? 'timeout' : i === -1 ? 'idk' : i === q.answer ? 'right' : 'wrong';
   streak = outcome === 'right' ? streak + 1 : 0;
   const bonus = streakBonus(streak);
-  const p = points(outcome, left, limit) * (final ? 2 : 1) + bonus;
+  const p = points(outcome, left, limit) * (final ? 2 : 1) * (sworn ? 2 : 1) + bonus;
   score += p;
-  if (outcome === 'wrong') patience--;
+  if (outcome === 'wrong') patience = Math.max(0, patience - (sworn ? 2 : 1));
   grid.push(outcome === 'right' ? '🟩' : outcome === 'wrong' ? '🟥' : '⬜');
   $('timebar').style.transition = 'none';
   $('opts').querySelectorAll<HTMLButtonElement>('.opt').forEach((b) => {
@@ -280,12 +297,12 @@ function answer(i: number) {
     if (k === q.answer) b.classList.add('right'); else if (k === i) b.classList.add('wrong');
   });
   const mood = final ? 'external' : outcome === 'right' ? 'pleased' : outcome === 'wrong' ? (patience <= 0 ? 'angry' : 'shocked') : 'hmm';
-  say(mood, line(bonus ? lines().streak : outcome !== 'wrong' ? lines()[outcome] : patience <= 0 ? lines().out : patience === 1 ? lines().lastCup : lines().wrong));
+  say(mood, line(sworn && outcome === 'right' ? SWEAR.right : sworn && outcome === 'wrong' && patience > 0 ? SWEAR.wrong : bonus ? lines().streak : outcome !== 'wrong' ? lines()[outcome] : patience <= 0 ? lines().out : patience === 1 ? lines().lastCup : lines().wrong));
   play(bonus ? 'streak' : outcome === 'timeout' ? 'idk' : outcome);
-  hud(); renderExcuses();
+  hud(); renderExcuses(); renderSwear();
   // the receipt: the real lines from the repo, with the answer line marked
   const w = q.window;
-  $('rv-head').innerHTML = `<b>${outcome === 'right' ? `+${p}${bonus ? ' · streak bonus 🔥' : ''}` : outcome === 'wrong' ? `${p} · bluff` : '0'}</b> ${esc(q.explain)}`;
+  $('rv-head').innerHTML = `<b>${outcome === 'right' ? `+${p}${bonus ? ' · streak bonus 🔥' : ''}${sworn ? ' · sworn ×2 🤞' : ''}` : outcome === 'wrong' ? `${p} · ${sworn ? 'perjury' : 'bluff'}` : '0'}</b> ${esc(q.explain)}`;
   $('rv-code').innerHTML = w.lines.map((l, k) => `<div class="${w.start + k === q.line ? 'hit' : ''}"><i>${w.start + k}</i>${esc(l) || ' '}</div>`).join('');
   const a = $<HTMLAnchorElement>('rv-link'); a.href = blobUrl(viva.repo, q.path, q.line); a.textContent = `${q.path}:${q.line} on GitHub ↗`;
   $('reveal').hidden = false;
@@ -317,6 +334,8 @@ function finish() {
   $('g-new').hidden = have.has(result.title);
   store.set('titles', JSON.stringify([...have.add(result.title)]));
   renderShelf();
+  $('g-rival').hidden = !rival;
+  $('g-rival').textContent = rival ? rivalry(score, rival.beat) : '';
   $('g-remark').textContent = `"${result.remark}"`;
   $('g-excuses').textContent = `${3 - excusesLeft.size} of 3`;
   const good = patience > 0 && pct >= 75;
@@ -324,7 +343,7 @@ function finish() {
   setTimeout(() => play(good ? 'win' : 'lose'), 800);
   if (good) confetti();
   $('g-letter').textContent = g.letter;
-  $('g-note').textContent = patience <= 0 ? 'Thrown out of the viva. Three bluffs.' : g.note;
+  $('g-note').textContent = patience <= 0 ? 'Thrown out of the viva. No coffee left.' : g.note;
   $('g-repo').textContent = `${viva.repo.owner}/${viva.repo.name}`;
   $('g-score').textContent = String(score);
   $('g-larp').textContent = `${larp}%`;
@@ -353,13 +372,13 @@ function shareText() {
   return `🧾 Receipts viva${dailyRun ? ` #${dayNo}` : ''}: ${viva.repo.owner}/${viva.repo.name}\n${result.emoji} ${result.title}\nGrade ${$('g-letter').textContent} · ${score} pts · LARP ${$('g-larp').textContent}\n${grid.join('')}\n${location.origin}${dailyRun ? '' : `/?repo=${viva.repo.owner}/${viva.repo.name}`}`;
 }
 
-async function start(target: string, daily: boolean) {
+async function start(target: string, daily: boolean, challenge: Challenge | null = null) {
   const run = ++runId;
   $('err').hidden = true;
-  dailyRun = daily; currentTarget = target;
+  dailyRun = daily; currentTarget = target; rival = challenge;
   score = 0; patience = PATIENCE; grid = []; streak = 0; final = false; excusesLeft = new Set(Object.keys(EXCUSES) as ExcuseId[]);
   try {
-    const v = await build(target, daily);
+    const v = await build(target, daily, challenge?.seed);
     const q = await draw(v);
     if (run !== runId || !q) return;
     show('s-play'); ask(q);
@@ -389,7 +408,12 @@ document.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((b) => (b.on
 }));
 
 // ---- wiring ---------------------------------------------------------------------------------------------
-$<HTMLFormElement>('form').onsubmit = (ev) => { ev.preventDefault(); start($<HTMLInputElement>('repo').value, false); };
+$<HTMLFormElement>('form').onsubmit = (ev) => { ev.preventDefault();
+  const typed = $<HTMLInputElement>('repo').value, s = secret(typed);
+  if (s) { $('open-face').textContent = FACE.hmm; $('open-says').textContent = s; $('open-says').classList.add('reply'); play('wrong'); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  start(typed, false);
+};
+$('swear').onclick = swear;
 $('daily').onclick = () => start(dailyRepo, true);
 document.querySelectorAll<HTMLButtonElement>('[data-ex]').forEach((b) => (b.onclick = () => start(b.dataset.ex!, false)));
 $('next').onclick = next;
@@ -398,13 +422,24 @@ $('mute').onclick = () => { setMuted(!isMuted()); renderMute(); play('right'); }
 renderMute();
 $('again').onclick = () => start(currentTarget, false);
 $('home').onclick = () => { show('s-start'); };
+$('dare').onclick = () => {
+  const url = challengeUrl(location.origin, { repo: `${viva.repo.owner}/${viva.repo.name}`, seed: viva.seed, beat: score });
+  navigator.clipboard.writeText(`${result.emoji} I got ${score} (${result.title}) defending ${viva.repo.owner}/${viva.repo.name}. Your turn: ${url}`);
+  $('dare').textContent = 'Dare copied ✓'; setTimeout(() => ($('dare').textContent = 'Challenge a friend'), 1500);
+};
 $('share').onclick = () => { navigator.clipboard.writeText(shareText()); $('share').textContent = 'Copied ✓'; setTimeout(() => ($('share').textContent = 'Copy result'), 1500); };
 document.addEventListener('keydown', (e) => {
   if ($('s-play').hidden || (e.target as HTMLElement).tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
   const ex = (Object.keys(EXCUSES) as ExcuseId[]).find((id) => EXCUSES[id].key.toLowerCase() === e.key.toLowerCase());
   if (ex) return excuse(ex);
+  if (e.key.toLowerCase() === 's' && !e.repeat) return swear();
   if (!answered && /^[0-4]$/.test(e.key)) { const n = Number(e.key); if (n === 0) answer(-1); else if (n <= current.options.length && !document.querySelector(`.opt.gone[data-i="${n - 1}"]`)) answer(n - 1); }
   else if (answered && e.key === 'Enter') { e.preventDefault(); next(); }
 });
 const q = new URLSearchParams(location.search).get('repo');
-if (q) { $<HTMLInputElement>('repo').value = q; start(q, false); }
+const dared = readChallenge(location.search);
+if (dared) { // a friend's dare: show it first, so accepting it is a choice (and the click lets sound play)
+  $('dared').hidden = false;
+  $('dared-text').textContent = `A friend scored ${dared.beat} on ${dared.repo} and thinks you can't beat it.`;
+  $('accept').onclick = () => start(dared.repo, false, dared);
+} else if (q) { $<HTMLInputElement>('repo').value = q; start(q, false); }

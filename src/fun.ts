@@ -108,3 +108,40 @@ export function title(right: number, wrong: number, idk: number, thrownOut: bool
 
 /** Every title there is to collect, in the order the home page shows them. */
 export const ALL_TITLES: Title[] = [title(8, 0, 0, false), title(7, 1, 0, false), title(4, 2, 2, false), title(3, 2, 3, false), title(2, 2, 4, false), title(5, 3, 0, false), title(0, 0, 8, false), title(0, 3, 0, true)];
+
+/** "Swear on it": double points if right, two coffees if wrong. Needs two coffees, so there is always something to lose. */
+export const canSwear = (patience: number) => patience >= 2;
+export const SWEAR = {
+  on: ['On your honour? Oh, this will be good.', 'Under oath. Let the record show they were smiling.'],
+  right: ['Sworn, and true. I need to sit down.', 'You swore on it and meant it. Unheard of.'],
+  wrong: ['You swore on that. On THAT.', 'Perjury. Before lunch.'],
+};
+
+export type Challenge = { repo: string; seed: string; beat: number };
+/** A link that gives a friend the same repo, warm-ups and surprise. (The AI still writes its questions fresh.) */
+export function challengeUrl(origin: string, c: Challenge): string {
+  return `${origin}/?${new URLSearchParams({ repo: c.repo, seed: c.seed, beat: String(c.beat) })}`;
+}
+export function readChallenge(search: string): Challenge | null {
+  const q = new URLSearchParams(search);
+  const repo = q.get('repo') ?? '', seed = q.get('seed') ?? '', beat = q.get('beat') ?? '';
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !seed || seed.length > 200 || !/^-?\d{1,5}$/.test(beat)) return null;
+  return { repo, seed, beat: Number(beat) };
+}
+export function rivalry(score: number, beat: number): string {
+  if (score > beat) return `You beat your friend by ${score - beat}. Tell them gently. Or don't.`;
+  if (score === beat) return 'An exact tie. I suspect you two share a laptop.';
+  return `Your friend wins by ${beat - score}. They will bring this up at dinner.`;
+}
+
+/** Lines for people who type things into the repo box that are not a repo. */
+export function secret(input: string): string | null {
+  const s = input.trim().toLowerCase();
+  if (/^sudo\b/.test(s)) return 'You are not in the sudoers file. This incident will be reported to your parents.';
+  if (/^(chatgpt|claude|copilot|gemini|cursor)$/.test(s)) return 'Yes, I assumed they wrote it. I meant YOUR repo.';
+  if (/^(help|please|pls)$/.test(s)) return 'There is no help. There is only owner/name.';
+  if (/^rm\s+-rf/.test(s)) return 'Deleting the evidence only makes me curious.';
+  if (/^(hi|hello|hey)$/.test(s)) return 'Good morning. Sit. Repo, please.';
+  if (/^your-name\/your-repo$/.test(s)) return 'That is the example. You copied the example. This explains a lot.';
+  return null;
+}

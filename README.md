@@ -27,13 +27,17 @@ What actually works is boring: read your own code until you can explain it, and 
 
 Every third right answer in a row adds a **+50 streak bonus**. The **final question** comes from an external examiner and counts **double**, both ways.
 
+**Swear on it** (S): if you're sure, swear before you answer. Right doubles the points, wrong costs two coffees.
+
+**Challenge a friend:** copies a link with the same repo, warm-ups and surprise, and your score to beat. (The AI writes its questions fresh, so those can differ. Scores in links are on the honour system.)
+
 **Excuses:** you get three, once each, for 25 points apiece. *"It works on my machine"* removes two wrong answers, *"My laptop is updating"* adds up to 15 seconds, and *"My teammate wrote that"* swaps the question.
 
 **Pick your professor:** The Classic, The Nice One (not angry, just disappointed) or The Founder. Same rules, different damage.
 
 **One surprise per viva:** a power cut you read through by torchlight, a coughing TA, a coffee refill or a phone call. None of them can cost you points, and a daily viva has the same one for everyone.
 
-Three bluffs and you're thrown out of the viva (grade capped at E). LARP % = bluffs / questions answered. Grade = share of questions right: A ≥ 90, A- ≥ 75, B ≥ 60, C ≥ 45, D ≥ 30, else E.
+Run out of coffee (you start with three) and you're thrown out of the viva (grade capped at E). LARP % = bluffs / questions answered. Grade = share of questions right: A ≥ 90, A- ≥ 75, B ≥ 60, C ≥ 45, D ≥ 30, else E.
 
 ## The twist
 

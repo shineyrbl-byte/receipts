@@ -110,6 +110,16 @@ h1 em { color: var(--pink); }
 .dark[hidden], .event[hidden], .slip-new[hidden] { display: none; }
 .slip-new { display: inline-block; margin-top: 6px; padding: 1px 10px; border-radius: 999px; background: var(--yellow); font-size: 12px; font-weight: 700; }
 
+/* swearing and dares */
+.swear { display: block; width: 100%; margin-top: 12px; padding: 9px 14px; border-radius: 10px; border: 1px dashed var(--yellow); background: #ffd16612; color: #d3dccf; font-size: 14px; }
+.swear b { color: var(--yellow); margin-right: 6px; } .swear kbd { font: 11px var(--mono); padding: 1px 5px; border-radius: 4px; background: #ffffff1a; }
+.swear[aria-pressed=true] { border-style: solid; background: #ffd16630; } .swear:disabled { opacity: .5; cursor: default; }
+body.sworn .card { border-color: var(--yellow); box-shadow: 0 0 34px -6px #ffd16688; }
+.dared { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 18px; padding: 12px 18px; border-radius: 14px; border: 1px solid var(--pink); background: #ff5c8a1c; font-weight: 600; }
+.dared[hidden], .slip-rival[hidden] { display: none; }
+.dared button { padding: 9px 16px; border: 0; border-radius: 8px; background: var(--pink); color: #1a0d12; font-weight: 700; }
+.slip-rival { margin: 0 0 12px; padding: 6px 10px; background: #ffd16666; font-size: 13px; font-weight: 700; }
+
 /* excuses */
 .excuses-h { margin: 14px 0 6px; color: var(--muted); font: 12px var(--mono); text-align: center; }
 .excuses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }

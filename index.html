@@ -17,6 +17,7 @@
   <main>
     <!-- start -->
     <section class="screen" id="s-start">
+      <div class="dared" id="dared" hidden><span id="dared-text"></span><button id="accept" type="button">Accept the dare</button></div>
       <div class="intro">
         <div class="big-face"><span class="face" id="open-face">🧑‍🏫</span></div>
         <h1 id="open-says" aria-live="polite"><span>"So. <em>You</em> built this?"</span></h1>
@@ -62,7 +63,7 @@
 
     <!-- play -->
     <section class="screen" id="s-play" hidden>
-      <div class="hud"><span class="hearts" id="hearts"></span><span>Q <b id="qno"></b></span><span>Score <b id="score">0</b></span></div>
+      <div class="hud"><span class="hearts" id="hearts"></span><span>Q <b id="qno"></b></span><span>Score <b id="score">0</b><span id="rival"></span></span></div>
       <div class="timer"><div id="timebar"></div></div>
       <div class="prof"><div class="face" id="face">🧑‍🏫</div><div class="bubble" id="says"></div></div>
       <div class="event" id="event" role="status" hidden></div>
@@ -72,6 +73,7 @@
         <pre class="q-code" id="q-code"></pre>
         <div class="opts-grid" id="opts"></div>
       </div>
+      <button class="swear" id="swear" type="button" aria-pressed="false"></button>
       <div class="excuses-h">Excuses · one use each · −25 points</div>
       <div class="excuses" id="excuses"></div>
       <div class="reveal" id="reveal" hidden>
@@ -80,7 +82,7 @@
         <div class="rv-foot"><a id="rv-link" target="_blank" rel="noopener"></a><button id="next">Next →</button></div>
       </div>
       <p class="ticker" id="ticker" aria-live="off"></p>
-      <p class="keys">Keys: 1–4 answer · 0 "I don't know" · Q W E excuses · Enter next</p>
+      <p class="keys">Keys: 1–4 answer · 0 "I don't know" · S swear on it · Q W E excuses · Enter next</p>
     </section>
 
     <!-- end -->
@@ -93,6 +95,7 @@
         <div class="slip-new" id="g-new" hidden>New title unlocked</div>
         <div class="slip-remark" id="g-remark"></div>
         <div class="slip-note" id="g-note"></div>
+        <div class="slip-rival" id="g-rival" hidden></div>
         <div class="slip-row"><span>Score</span><b id="g-score"></b></div>
         <div class="slip-row"><span>LARP (bluffs)</span><b id="g-larp"></b></div>
         <div class="slip-row"><span>Excuses used</span><b id="g-excuses"></b></div>
@@ -100,7 +103,7 @@
         <div class="slip-ai" id="g-ai"></div>
         <div class="barcode" aria-hidden="true"></div>
       </article>
-      <div class="end-actions"><button id="share">Copy result</button><button id="again">New questions, same repo</button><button id="home">Another repo</button></div>
+      <div class="end-actions"><button id="share">Copy result</button><button id="dare">Challenge a friend</button><button id="again">New questions, same repo</button><button id="home">Another repo</button></div>
       <p class="aside">Want to check a README's claims instead? <a href="/audit.html">Run the full Receipts audit →</a></p>
     </section>
   </main>
