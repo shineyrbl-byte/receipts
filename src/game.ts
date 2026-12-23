@@ -2,6 +2,8 @@ import { llm, pool } from './agent.ts';
 import { loadRepo, fetchRaw, parseRepo, isIndexable, rankPaths, blobUrl, type Repo } from './github.ts';
 import type { Files } from './tools.ts';
 import { roasts, FALLBACK } from './roast.ts';
+import { LINES, EXCUSES, EXCUSE_COST, deck, twoWrong, streakBonus, title, type ExcuseId, type Title } from './fun.ts';
+import { play, isMuted, setMuted } from './sound.ts';
 import { rng, whereQuestion, blankQuestion, excerpts, vetQuestions, toQuestion, grade, points, shuffle, type Question } from './quiz.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -25,15 +27,9 @@ const renderStats = () => { $('stats').textContent = `Streak ${store.get('streak
 renderStats();
 
 // ---- professor -------------------------------------------------------------------------------------------
-const FACE = { calm: '🧑‍🏫', hmm: '🤨', pleased: '😌', angry: '😤', shocked: '😳', done: '📝' };
-const LINES = {
-  right: ['Hm. Correct.', 'Fine. You did read it.', 'Lucky, or you know it. Next.', 'Correct. Don\'t get comfortable.', 'Good. That one was yours.'],
-  wrong: ['Interesting. That is not what your code does.', 'You wrote this? Really?', 'Confidently wrong. My favourite.', 'That\'s a bluff. I have the receipts.', 'Wrong. And you sounded so sure.'],
-  idk: ['Honest. I respect that more than a bluff.', 'At least you\'re not LARPing.', 'Noted. Read it tonight.', 'Better than guessing. Moving on.'],
-  timeout: ['Silence is also an answer. A bad one.', 'Time. Next question.', 'I\'ll take that as "no idea".'],
-};
+const FACE = { calm: '🧑‍🏫', hmm: '🤨', pleased: '😌', angry: '😤', shocked: '😳', done: '📝', external: '🕵️' };
 const say = (mood: keyof typeof FACE, text: string) => { $('face').textContent = FACE[mood]; $('says').textContent = text; $('face').classList.remove('bump'); void $('face').offsetWidth; $('face').classList.add('bump'); };
-const any = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+const line = deck();
 
 // ---- building the viva -----------------------------------------------------------------------------------
 // The player never waits for the AI: code-built questions are ready as soon as the files are, so the viva opens with
@@ -143,12 +139,21 @@ async function draw(v: Viva): Promise<Question | null> {
     await v.ready;
   }
 }
+/** A spare question for "My teammate wrote that". It replaces the current one, so the viva doesn't get longer. */
+function spare(v: Viva): Question | undefined {
+  const q = v.built.shift() ?? (v.aiAsked < MAX_AI ? v.ai.shift() : undefined);
+  if (q?.kind === 'ai') v.aiAsked++;
+  if (q) v.asked[v.asked.length - 1] = q;
+  return q;
+}
+const hasSpare = (v: Viva) => v.built.length > 0 || (v.ai.length > 0 && v.aiAsked < MAX_AI);
 /** How many questions this viva will have, as far as we know now. */
 const total = (v: Viva) => (v.pending ? TOTAL : Math.min(TOTAL, v.asked.length + v.built.length + Math.min(v.ai.length, MAX_AI - v.aiAsked)));
 
 // ---- playing --------------------------------------------------------------------------------------------
 let current: Question, advancing = false, score = 0, patience = PATIENCE, timer = 0, left = 0, limit = 0, answered = false;
 let grid: string[] = [], dailyRun = false, currentTarget = '';
+let streak = 0, final = false, heckled = 0, excusesLeft = new Set<ExcuseId>(), result: Title;
 
 function hud() {
   $('hearts').innerHTML = Array.from({ length: PATIENCE }, (_, i) => `<span class="${i < patience ? '' : 'lost'}">☕</span>`).join('');
@@ -156,28 +161,62 @@ function hud() {
   $('qno').textContent = `${viva.asked.length}/${total(viva)}`;
 }
 
-function ask(q: Question) {
+function runTimer() {
+  const bar = $('timebar');
+  bar.style.transition = 'none'; bar.style.width = `${100 * left / limit}%`; void bar.offsetWidth;
+  bar.style.transition = `width ${left}s linear`; bar.style.width = '0%';
+  clearInterval(timer);
+  timer = window.setInterval(() => {
+    left -= 0.25;
+    if (left <= 0) return answer(-2);
+    if (heckled < 1 && left <= limit / 2) { heckled = 1; say(final ? 'external' : 'hmm', line(LINES.half)); }
+    if (heckled < 2 && left <= 5) { heckled = 2; say(final ? 'external' : 'hmm', line(LINES.hurry)); }
+    if (left <= 5 && Number.isInteger(left)) play('tick');
+  }, 250);
+}
+
+function renderExcuses() {
+  $('excuses').innerHTML = (Object.keys(EXCUSES) as ExcuseId[]).map((id) => {
+    const e = EXCUSES[id];
+    const off = answered || !excusesLeft.has(id) || (id === 'teammate' && !hasSpare(viva));
+    return `<button data-excuse="${id}" class="${excusesLeft.has(id) ? '' : 'used'}" ${off ? 'disabled' : ''}><b><kbd>${e.key}</kbd> "${e.label}"</b><small>${e.does}</small></button>`;
+  }).join('');
+  $('excuses').querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.onclick = () => excuse(b.dataset.excuse as ExcuseId)));
+}
+
+function excuse(id: ExcuseId) {
+  if (answered || !excusesLeft.has(id) || (id === 'teammate' && !hasSpare(viva))) return;
+  excusesLeft.delete(id);
+  score -= EXCUSE_COST;
+  play('excuse');
+  if (id === 'machine') twoWrong(current.options.length, current.answer).forEach((i) => { const b = document.querySelector<HTMLButtonElement>(`.opt[data-i="${i}"]`)!; b.disabled = true; b.classList.add('gone'); });
+  if (id === 'update') { left = Math.min(limit, left + 15); heckled = 0; runTimer(); }
+  if (id === 'teammate') ask(spare(viva)!, true);
+  say(final ? 'external' : 'hmm', EXCUSES[id].reply);
+  hud(); renderExcuses();
+}
+
+function ask(q: Question, swapped = false) {
   current = q;
   const first = viva.asked.length === 1;
-  answered = false;
-  hud();
+  answered = false; heckled = 0;
+  if (!swapped) final = viva.asked.length > 1 && viva.asked.length >= total(viva);
+  document.body.classList.toggle('final', final);
+  hud(); renderExcuses();
   $('reveal').hidden = true;
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  $('q-kind').textContent = q.kind === 'ai' ? `AI professor · ${q.path}` : q.kind === 'where' ? 'Warm-up · where is it?' : 'Warm-up · finish the line';
+  $('q-kind').textContent = (final ? 'Final question ×2 · ' : '') + (q.kind === 'ai' ? `AI professor · ${q.path}` : q.kind === 'where' ? 'Warm-up · where is it?' : 'Warm-up · finish the line');
   $('q-text').textContent = q.q;
   $('q-code').hidden = !q.code;
   $('q-code').textContent = q.code ?? '';
   $('opts').innerHTML = q.options.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd><span>${esc(o)}</span></button>`).join('')
     + `<button class="opt idk" data-i="-1"><kbd>0</kbd><span>I don't know (no strike)</span></button>`;
   $('opts').querySelectorAll<HTMLButtonElement>('.opt').forEach((b) => (b.onclick = () => answer(Number(b.dataset.i))));
-  say(first ? 'calm' : 'hmm', first ? viva.roast : q.kind === 'ai' ? 'Explain this part of your code.' : 'Quick one.');
+  if (final) { say('external', LINES.final); if (!swapped) play('final'); }
+  else say(first ? 'calm' : 'hmm', first ? viva.roast : line(q.kind === 'ai' ? LINES.askAi : LINES.askCode));
   if (location.hash === '#demo') document.body.dataset.answer = String(q.answer); // lets the demo-video recorder play a scripted run
   limit = q.kind === 'ai' ? 30 : 20; left = limit;
-  clearInterval(timer);
-  const bar = $('timebar');
-  bar.style.transition = 'none'; bar.style.width = '100%'; void bar.offsetWidth;
-  bar.style.transition = `width ${limit}s linear`; bar.style.width = '0%';
-  timer = window.setInterval(() => { left -= 0.25; if (left <= 0) answer(-2); }, 250);
+  runTimer();
 }
 
 function answer(i: number) {
@@ -185,7 +224,9 @@ function answer(i: number) {
   answered = true; clearInterval(timer);
   const q = current;
   const outcome = i === -2 ? 'timeout' : i === -1 ? 'idk' : i === q.answer ? 'right' : 'wrong';
-  const p = points(outcome, left, limit);
+  streak = outcome === 'right' ? streak + 1 : 0;
+  const bonus = streakBonus(streak);
+  const p = points(outcome, left, limit) * (final ? 2 : 1) + bonus;
   score += p;
   if (outcome === 'wrong') patience--;
   grid.push(outcome === 'right' ? '🟩' : outcome === 'wrong' ? '🟥' : '⬜');
@@ -194,12 +235,13 @@ function answer(i: number) {
     const k = Number(b.dataset.i); b.disabled = true;
     if (k === q.answer) b.classList.add('right'); else if (k === i) b.classList.add('wrong');
   });
-  const mood = outcome === 'right' ? 'pleased' : outcome === 'wrong' ? (patience <= 0 ? 'angry' : 'shocked') : 'hmm';
-  say(mood, any(LINES[outcome]));
-  hud();
+  const mood = final ? 'external' : outcome === 'right' ? 'pleased' : outcome === 'wrong' ? (patience <= 0 ? 'angry' : 'shocked') : 'hmm';
+  say(mood, line(bonus ? LINES.streak : outcome !== 'wrong' ? LINES[outcome] : patience <= 0 ? LINES.out : patience === 1 ? LINES.lastCup : LINES.wrong));
+  play(bonus ? 'streak' : outcome === 'timeout' ? 'idk' : outcome);
+  hud(); renderExcuses();
   // the receipt: the real lines from the repo, with the answer line marked
   const w = q.window;
-  $('rv-head').innerHTML = `<b>${outcome === 'right' ? `+${p}` : outcome === 'wrong' ? `${p} · bluff` : '0'}</b> ${esc(q.explain)}`;
+  $('rv-head').innerHTML = `<b>${outcome === 'right' ? `+${p}${bonus ? ' · streak bonus 🔥' : ''}` : outcome === 'wrong' ? `${p} · bluff` : '0'}</b> ${esc(q.explain)}`;
   $('rv-code').innerHTML = w.lines.map((l, k) => `<div class="${w.start + k === q.line ? 'hit' : ''}"><i>${w.start + k}</i>${esc(l) || ' '}</div>`).join('');
   const a = $<HTMLAnchorElement>('rv-link'); a.href = blobUrl(viva.repo, q.path, q.line); a.textContent = `${q.path}:${q.line} on GitHub ↗`;
   $('reveal').hidden = false;
@@ -218,11 +260,20 @@ async function next() {
 }
 
 function finish() {
+  document.body.classList.remove('final');
   show('s-end');
   const right = grid.filter((g) => g === '🟩').length, wrong = grid.filter((g) => g === '🟥').length;
   const pct = Math.round(100 * right / Math.max(1, grid.length));
   const g = grade(patience <= 0 ? Math.min(pct, 29) : pct);
   const larp = grid.length ? Math.round(100 * wrong / grid.length) : 0;
+  result = title(right, wrong, grid.length - right - wrong, patience <= 0);
+  $('g-title').textContent = `${result.emoji} ${result.title}`;
+  $('g-remark').textContent = `"${result.remark}"`;
+  $('g-excuses').textContent = `${3 - excusesLeft.size} of 3`;
+  const good = patience > 0 && pct >= 75;
+  setTimeout(() => play('stamp'), 450);
+  setTimeout(() => play(good ? 'win' : 'lose'), 800);
+  if (good) confetti();
   $('g-letter').textContent = g.letter;
   $('g-note').textContent = patience <= 0 ? 'Thrown out of the viva. Three bluffs.' : g.note;
   $('g-repo').textContent = `${viva.repo.owner}/${viva.repo.name}`;
@@ -241,15 +292,23 @@ function finish() {
   say('done', '');
 }
 
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = Array.from({ length: 36 }, () => `<i style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 0.9}s;animation-duration:${2 + Math.random() * 1.6}s">${['🧾', '☕', '🎓', '🟩'][Math.floor(Math.random() * 4)]}</i>`).join('');
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 4800);
+}
+
 function shareText() {
-  return `🧾 Receipts viva${dailyRun ? ` #${dayNo}` : ''}: ${viva.repo.owner}/${viva.repo.name}\nGrade ${$('g-letter').textContent} · ${score} pts · LARP ${$('g-larp').textContent}\n${grid.join('')}\n${location.origin}${dailyRun ? '' : `/?repo=${viva.repo.owner}/${viva.repo.name}`}`;
+  return `🧾 Receipts viva${dailyRun ? ` #${dayNo}` : ''}: ${viva.repo.owner}/${viva.repo.name}\n${result.emoji} ${result.title}\nGrade ${$('g-letter').textContent} · ${score} pts · LARP ${$('g-larp').textContent}\n${grid.join('')}\n${location.origin}${dailyRun ? '' : `/?repo=${viva.repo.owner}/${viva.repo.name}`}`;
 }
 
 async function start(target: string, daily: boolean) {
   const run = ++runId;
   $('err').hidden = true;
   dailyRun = daily; currentTarget = target;
-  score = 0; patience = PATIENCE; grid = [];
+  score = 0; patience = PATIENCE; grid = []; streak = 0; final = false; excusesLeft = new Set(Object.keys(EXCUSES) as ExcuseId[]);
   try {
     const v = await build(target, daily);
     const q = await draw(v);
@@ -272,6 +331,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((b) => (b.on
   const o = OPENERS[b.dataset.open!];
   $('open-face').textContent = FACE[o.mood];
   $('open-face').classList.remove('bump'); void $('open-face').offsetWidth; $('open-face').classList.add('bump');
+  play(o.bluff ? 'wrong' : 'right');
   $('open-says').textContent = o.says; $('open-says').classList.add('reply');
   $('open-rule').textContent = `${o.bluff ? '🟥' : '⬜'} ${o.rule}`;
   $('open-rule').className = `open-rule ${o.bluff ? 'bad' : 'good'}`;
@@ -284,12 +344,17 @@ $<HTMLFormElement>('form').onsubmit = (ev) => { ev.preventDefault(); start($<HTM
 $('daily').onclick = () => start(dailyRepo, true);
 document.querySelectorAll<HTMLButtonElement>('[data-ex]').forEach((b) => (b.onclick = () => start(b.dataset.ex!, false)));
 $('next').onclick = next;
+const renderMute = () => { $('mute').textContent = isMuted() ? '🔇' : '🔊'; $('mute').setAttribute('aria-label', isMuted() ? 'Turn sound on' : 'Turn sound off'); };
+$('mute').onclick = () => { setMuted(!isMuted()); renderMute(); play('right'); };
+renderMute();
 $('again').onclick = () => start(currentTarget, false);
 $('home').onclick = () => { show('s-start'); };
 $('share').onclick = () => { navigator.clipboard.writeText(shareText()); $('share').textContent = 'Copied ✓'; setTimeout(() => ($('share').textContent = 'Copy result'), 1500); };
 document.addEventListener('keydown', (e) => {
-  if ($('s-play').hidden || (e.target as HTMLElement).tagName === 'INPUT') return;
-  if (!answered && /^[0-4]$/.test(e.key)) { const n = Number(e.key); if (n === 0) answer(-1); else if (n <= current.options.length) answer(n - 1); }
+  if ($('s-play').hidden || (e.target as HTMLElement).tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
+  const ex = (Object.keys(EXCUSES) as ExcuseId[]).find((id) => EXCUSES[id].key.toLowerCase() === e.key.toLowerCase());
+  if (ex) return excuse(ex);
+  if (!answered && /^[0-4]$/.test(e.key)) { const n = Number(e.key); if (n === 0) answer(-1); else if (n <= current.options.length && !document.querySelector(`.opt.gone[data-i="${n - 1}"]`)) answer(n - 1); }
   else if (answered && e.key === 'Enter') { e.preventDefault(); next(); }
 });
 const q = new URLSearchParams(location.search).get('repo');

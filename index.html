@@ -11,7 +11,7 @@
 <body>
   <header class="top">
     <div class="brand">🧾 <b>Receipts</b> <span>the viva game</span></div>
-    <div class="stats" id="stats"></div>
+    <div class="top-r"><div class="stats" id="stats"></div><button class="mute" id="mute" type="button">🔊</button></div>
   </header>
 
   <main>
@@ -68,13 +68,15 @@
         <pre class="q-code" id="q-code"></pre>
         <div class="opts-grid" id="opts"></div>
       </div>
+      <div class="excuses-h">Excuses · one use each · −25 points</div>
+      <div class="excuses" id="excuses"></div>
       <div class="reveal" id="reveal" hidden>
         <div class="rv-head" id="rv-head"></div>
         <div class="rv-code" id="rv-code"></div>
         <div class="rv-foot"><a id="rv-link" target="_blank" rel="noopener"></a><button id="next">Next →</button></div>
       </div>
       <p class="ticker" id="ticker" aria-live="off"></p>
-      <p class="keys">Keys: 1–4 answer · 0 "I don't know" · Enter next</p>
+      <p class="keys">Keys: 1–4 answer · 0 "I don't know" · Q W E excuses · Enter next</p>
     </section>
 
     <!-- end -->
@@ -83,9 +85,12 @@
         <div class="slip-h">VIVA RESULT SLIP</div>
         <div class="slip-repo" id="g-repo"></div>
         <div class="slip-grade" id="g-letter"></div>
+        <div class="slip-title" id="g-title"></div>
+        <div class="slip-remark" id="g-remark"></div>
         <div class="slip-note" id="g-note"></div>
         <div class="slip-row"><span>Score</span><b id="g-score"></b></div>
         <div class="slip-row"><span>LARP (bluffs)</span><b id="g-larp"></b></div>
+        <div class="slip-row"><span>Excuses used</span><b id="g-excuses"></b></div>
         <div class="slip-grid" id="g-grid"></div>
         <div class="slip-ai" id="g-ai"></div>
         <div class="barcode" aria-hidden="true"></div>

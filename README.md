@@ -15,7 +15,7 @@ What actually works is boring: read your own code until you can explain it, and 
 1. Pick **Daily viva #N** (same repo for everyone today) or **defend your own repo** (`owner/name`).
 2. The professor opens with a jab about something really in the repo, then asks **8 timed questions**: 2 warm-ups built from the code straight away, then up to 6 that the AI writes from real excerpts while you play.
 3. Answer with 1–4, or 0 for **"I don't know"**. After every answer you get the **receipt**: the real lines from the repo with the answer line highlighted, linked to GitHub.
-4. You get a letter grade (A to E, BITS-style), a LARP % and a shareable emoji grid. Daily runs build a streak.
+4. You get a letter grade (A to E, BITS-style), a title (from *The Actual Author* to *Escorted Out by Security*), a LARP % and a shareable emoji grid. Daily runs build a streak.
 
 ### Scoring
 
@@ -24,6 +24,10 @@ What actually works is boring: read your own code until you can explain it, and 
 | 🟩 Right | +100, plus up to +50 for speed | – |
 | ⬜ "I don't know" / time out | 0 | – |
 | 🟥 Wrong (a bluff) | −50 | −1 ☕ |
+
+Every third right answer in a row adds a **+50 streak bonus**. The **final question** comes from an external examiner and counts **double**, both ways.
+
+**Excuses:** you get three, once each, for 25 points apiece. *"It works on my machine"* removes two wrong answers, *"My laptop is updating"* adds up to 15 seconds, and *"My teammate wrote that"* swaps the question.
 
 Three bluffs and you're thrown out of the viva (grade capped at E). LARP % = bluffs / questions answered. Grade = share of questions right: A ≥ 90, A- ≥ 75, B ≥ 60, C ≥ 45, D ≥ 30, else E.
 

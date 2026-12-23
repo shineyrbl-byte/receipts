@@ -19,6 +19,11 @@ let footer = '';
 
 const STAMP: Record<Verdict, string> = { proven: 'PROVEN', partial: 'PARTIAL', unproven: 'UNPROVEN', contradicted: 'CONTRADICTED' };
 
+const QUIP: Record<Verdict, string> = { proven: 'Fine. It\'s real.', partial: 'Technically true. The worst kind of true.', unproven: 'We looked. We really did.', contradicted: 'The code would like a word.' };
+const BUSY = ['Reading the README with one eyebrow up…', 'Asking the code for its side of the story…', 'Checking whether "blazingly fast" is in the room with us…', 'Looking behind the setTimeout…', 'Comparing the word "scalable" to reality…'];
+let busy = 0;
+function banter(n: number) { let i = 0; const tick = () => status(`Auditing ${n} claims. ${BUSY[i++ % BUSY.length]}`); clearInterval(busy); tick(); busy = window.setInterval(tick, 3500); }
+
 function status(t: string | null) { const s = $('status'); s.hidden = !t; s.innerHTML = t ? `<span class="spin"></span>${esc(t)}` : ''; }
 function error(t: string | null) { const e = $('err'); e.hidden = !t; e.innerHTML = t ?? ''; }
 
@@ -56,7 +61,7 @@ function onEvent(e: Event) {
     case 'claims':
       claims = e.claims;
       $('items').innerHTML = claims.map(itemHtml).join('');
-      status(`Auditing ${claims.length} claims in parallel…`);
+      banter(claims.length);
       updateTotal();
       break;
     case 'step': {
@@ -73,7 +78,7 @@ function onEvent(e: Event) {
       const r = e.result;
       const it = $(`it-${e.id}`); it.className = `item v-${r.verdict}`;
       const st = $(`st-${e.id}`); st.textContent = STAMP[r.verdict]; st.title = r.downgraded ? `The model said "${r.modelVerdict}" but none of its citations checked out` : '';
-      $(`sum-${e.id}`).innerHTML = esc(r.summary) + (r.downgraded ? ` <em class="warn">downgraded from “${esc(r.modelVerdict)}”: no citation survived the check</em>` : '');
+      $(`sum-${e.id}`).innerHTML = `<b>${QUIP[r.verdict]}</b> ` + esc(r.summary) + (r.downgraded ? ` <em class="warn">downgraded from “${esc(r.modelVerdict)}”: no citation survived the check</em>` : '');
       $(`ev-${e.id}`).innerHTML = r.evidence.map((ev) => ev.ok
         ? `<a class="rcpt ok" href="${repo ? blobUrl(repo, ev.path, ev.line) : '#'}" target="_blank" rel="noopener"><span>✓ ${esc(ev.path)}:${ev.line}</span><code>${esc((ev.actual ?? ev.snippet).slice(0, 140))}</code></a>`
         : `<div class="rcpt bad" title="${esc(ev.reason ?? '')}"><span>✗ ${esc(ev.path)}:${ev.line} (${esc(ev.reason ?? 'rejected')})</span><code>${esc(ev.snippet.slice(0, 140))}</code></div>`).join('');
@@ -81,7 +86,7 @@ function onEvent(e: Event) {
       break;
     }
     case 'usage': footer += ` · ${e.calls} LLM calls · ${e.tokens.toLocaleString()} tokens · ${e.models.join(', ')}`; break;
-    case 'done': footer += ` · ${(e.ms / 1000).toFixed(1)} s`; $('r-foot').textContent = footer; status(null); updateTotal(true); break;
+    case 'done': clearInterval(busy); footer += ` · ${(e.ms / 1000).toFixed(1)} s`; $('r-foot').textContent = footer; status(null); updateTotal(true); break;
   }
 }
 
@@ -96,7 +101,7 @@ async function run(target: string) {
       maxClaims: Number($<HTMLSelectElement>('max').value), steps: Number($<HTMLSelectElement>('steps').value),
     }, onEvent);
   } catch (e) {
-    status(null);
+    clearInterval(busy); status(null);
     const msg = (e as Error).message;
     error((e as any).code === 'no_key' ? `${esc(msg)} <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Get one free</a>, then paste it under settings.` : esc(msg));
     if ((e as any).code === 'no_key') ($('opts') as HTMLDetailsElement).open = true;
